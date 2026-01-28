@@ -251,6 +251,102 @@ app.get("/api/emoji", (c) => {
   return c.json(emojiMap);
 });
 
+// Search messages with full-text search, sorted by reaction count
+app.get("/api/search", (c) => {
+  const query = c.req.query("q") || "";
+  const limit = parseInt(c.req.query("limit") || "50");
+  const offset = parseInt(c.req.query("offset") || "0");
+
+  if (!query.trim()) {
+    return c.json({ messages: [], users: {}, total: 0 });
+  }
+
+  const db = getDb();
+
+  // Search messages using LIKE for simple full-text search
+  const searchPattern = `%${query}%`;
+
+  // Get total count
+  const countResult = db.prepare(`
+    SELECT COUNT(DISTINCT m.id) as total
+    FROM messages m
+    WHERE m.text LIKE ?
+  `).get(searchPattern) as { total: number };
+
+  // Get messages with reaction counts, sorted by reactions
+  const messages = db.prepare(`
+    SELECT
+      m.id,
+      m.text,
+      m.ts,
+      m.date,
+      m.channel_id,
+      u.id as user_id,
+      u.real_name,
+      u.display_name,
+      u.image_url,
+      COALESCE(rc.reaction_count, 0) as reaction_count
+    FROM messages m
+    LEFT JOIN users u ON m.user_id = u.id
+    LEFT JOIN (
+      SELECT message_id, COUNT(*) as reaction_count
+      FROM reactions
+      GROUP BY message_id
+    ) rc ON rc.message_id = m.id
+    WHERE m.text LIKE ?
+    ORDER BY reaction_count DESC, m.date DESC
+    LIMIT ? OFFSET ?
+  `).all(searchPattern, limit, offset) as Array<{
+    id: number;
+    text: string;
+    ts: string;
+    date: string;
+    channel_id: string;
+    user_id: string;
+    real_name: string | null;
+    display_name: string | null;
+    image_url: string | null;
+    reaction_count: number;
+  }>;
+
+  // Get reactions for each message
+  const result = messages.map((msg) => {
+    const reactions = db.prepare(`
+      SELECT emoji, COUNT(*) as count
+      FROM reactions
+      WHERE message_id = ?
+      GROUP BY emoji
+      ORDER BY count DESC
+    `).all(msg.id) as Array<{ emoji: string; count: number }>;
+
+    return {
+      ...msg,
+      reactions,
+    };
+  });
+
+  // Get all users for mention resolution
+  const users = db.prepare(`
+    SELECT id, real_name, display_name, image_url FROM users
+  `).all() as Array<{
+    id: string;
+    real_name: string | null;
+    display_name: string | null;
+    image_url: string | null;
+  }>;
+
+  const usersMap: Record<string, { name: string; image_url?: string }> = {};
+  for (const u of users) {
+    usersMap[u.id] = {
+      name: u.display_name || u.real_name || u.id,
+      image_url: u.image_url || undefined,
+    };
+  }
+
+  db.close();
+  return c.json({ messages: result, users: usersMap, total: countResult.total });
+});
+
 // Health check
 app.get("/api/health", (c) => {
   return c.json({ status: "ok" });

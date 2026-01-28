@@ -82,9 +82,23 @@ let cachedEmoji: EmojiMap | null = null;
 
 export async function fetchEmoji(): Promise<EmojiMap> {
   if (cachedEmoji) return cachedEmoji;
-  
+
   const response = await fetch(`${API_BASE}/emoji`);
   if (!response.ok) return {};
   cachedEmoji = await response.json();
   return cachedEmoji || {};
+}
+
+export interface SearchResponse {
+  messages: TopMessage[];
+  users: UsersMap;
+  total: number;
+}
+
+export async function searchMessages(query: string, limit = 50, offset = 0): Promise<SearchResponse> {
+  const response = await fetch(
+    `${API_BASE}/search?q=${encodeURIComponent(query)}&limit=${limit}&offset=${offset}`
+  );
+  if (!response.ok) throw new Error("Failed to search messages");
+  return response.json();
 }

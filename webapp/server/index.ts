@@ -259,6 +259,58 @@ app.get("/api/emoji", (c) => {
   return c.json(emojiMap);
 });
 
+// Get most used emoji per user, sorted by last message date
+app.get("/api/users/emoji-stats", (c) => {
+  const db = getDb();
+
+  // Get users sorted by last message sent
+  const users = db.prepare(`
+    SELECT
+      u.id,
+      u.real_name,
+      u.display_name,
+      u.image_url,
+      MAX(m.date) as last_message_date
+    FROM users u
+    INNER JOIN messages m ON m.user_id = u.id
+    WHERE u.is_bot = 0
+    GROUP BY u.id
+    ORDER BY last_message_date DESC
+  `).all() as Array<{
+    id: string;
+    real_name: string | null;
+    display_name: string | null;
+    image_url: string | null;
+    last_message_date: string;
+  }>;
+
+  // Get top 10 emoji for each user
+  const result = users.map((user) => {
+    const topEmoji = db.prepare(`
+      SELECT r.emoji, COUNT(*) as count
+      FROM reactions r
+      WHERE r.user_id = ?
+      GROUP BY r.emoji
+      ORDER BY count DESC
+      LIMIT 10
+    `).all(user.id) as Array<{ emoji: string; count: number }>;
+
+    return {
+      id: user.id,
+      name: user.display_name || user.real_name || user.id,
+      image_url: user.image_url,
+      last_message_date: user.last_message_date,
+      top_emoji: topEmoji,
+    };
+  });
+
+  // Filter out users with no emoji usage
+  const filteredResult = result.filter((u) => u.top_emoji.length > 0);
+
+  db.close();
+  return c.json(filteredResult);
+});
+
 // Search messages with full-text search
 app.get("/api/search", (c) => {
   const query = c.req.query("q") || "";

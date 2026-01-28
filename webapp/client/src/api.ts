@@ -106,6 +106,20 @@ export interface SearchOptions {
   toDate?: string;
 }
 
+export interface UserEmojiStats {
+  id: string;
+  name: string;
+  image_url: string | null;
+  last_message_date: string;
+  top_emoji: Array<{ emoji: string; count: number }>;
+}
+
+export async function fetchUserEmojiStats(): Promise<UserEmojiStats[]> {
+  const response = await fetch(`${API_BASE}/users/emoji-stats`);
+  if (!response.ok) throw new Error("Failed to fetch user emoji stats");
+  return response.json();
+}
+
 export async function searchMessages(query: string, options: SearchOptions = {}): Promise<SearchResponse> {
   const { limit = 50, offset = 0, sortBy = "reactions", fromDate, toDate } = options;
   const params = new URLSearchParams({

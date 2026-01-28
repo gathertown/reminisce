@@ -9,6 +9,7 @@ interface Props {
 
 export default function EmojiDisplay({ name, emojiMap, size = 18 }: Props) {
   const result = resolveEmoji(name, emojiMap);
+  const shortcode = `:${name}:`;
 
   switch (result.type) {
     case "image":
@@ -16,6 +17,7 @@ export default function EmojiDisplay({ name, emojiMap, size = 18 }: Props) {
         <img
           src={result.url}
           alt={result.alt}
+          title={shortcode}
           style={{
             width: `${size}px`,
             height: `${size}px`,
@@ -25,8 +27,8 @@ export default function EmojiDisplay({ name, emojiMap, size = 18 }: Props) {
         />
       );
     case "unicode":
-      return <span style={{ fontSize: `${size - 4}px` }}>{result.char}</span>;
+      return <span title={shortcode} style={{ fontSize: `${size - 4}px` }}>{result.char}</span>;
     case "text":
-      return <span style={{ fontSize: `${size - 4}px` }}>{result.text}</span>;
+      return <span title={shortcode} style={{ fontSize: `${size - 4}px` }}>{result.text}</span>;
   }
 }

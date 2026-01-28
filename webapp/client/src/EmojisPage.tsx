@@ -12,24 +12,21 @@ export default function EmojisPage() {
   const [customOnly, setCustomOnly] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
 
-  const filteredUsers = users
-    .filter((u) => !filter || u.name.toLowerCase().includes(filter.toLowerCase()))
-    .map((u) => {
-      if (!customOnly) return u;
-      const customEmoji = u.top_emoji.filter((e) => emojiMap[e.emoji]);
-      return { ...u, top_emoji: customEmoji };
-    })
-    .filter((u) => u.top_emoji.length > 0);
+  const filteredUsers = users.filter(
+    (u) => !filter || u.name.toLowerCase().includes(filter.toLowerCase())
+  );
 
   useEffect(() => {
-    Promise.all([fetchUserEmojiStats(), fetchEmoji()])
-      .then(([stats, emoji]) => {
-        setUsers(stats);
-        setEmojiMap(emoji);
-      })
+    fetchEmoji().then(setEmojiMap);
+  }, []);
+
+  useEffect(() => {
+    setLoading(true);
+    fetchUserEmojiStats(customOnly)
+      .then(setUsers)
       .catch(() => setUsers([]))
       .finally(() => setLoading(false));
-  }, []);
+  }, [customOnly]);
 
   // Animate title on scroll
   useEffect(() => {

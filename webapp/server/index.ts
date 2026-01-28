@@ -261,6 +261,7 @@ app.get("/api/emoji", (c) => {
 
 // Get most used emoji per user, sorted by last message date
 app.get("/api/users/emoji-stats", (c) => {
+  const customOnly = c.req.query("custom_only") === "true";
   const db = getDb();
 
   // Get users sorted by last message sent
@@ -284,13 +285,21 @@ app.get("/api/users/emoji-stats", (c) => {
     last_message_date: string;
   }>;
 
-  // Get all emoji counts in a single query
-  const allEmojiCounts = db.prepare(`
-    SELECT user_id, emoji, COUNT(*) as count
-    FROM reactions
-    GROUP BY user_id, emoji
-    ORDER BY user_id, count DESC
-  `).all() as Array<{ user_id: string; emoji: string; count: number }>;
+  // Get all emoji counts in a single query, optionally filtering to custom emoji only
+  const allEmojiCounts = customOnly
+    ? db.prepare(`
+        SELECT r.user_id, r.emoji, COUNT(*) as count
+        FROM reactions r
+        INNER JOIN emoji e ON e.name = r.emoji
+        GROUP BY r.user_id, r.emoji
+        ORDER BY r.user_id, count DESC
+      `).all() as Array<{ user_id: string; emoji: string; count: number }>
+    : db.prepare(`
+        SELECT user_id, emoji, COUNT(*) as count
+        FROM reactions
+        GROUP BY user_id, emoji
+        ORDER BY user_id, count DESC
+      `).all() as Array<{ user_id: string; emoji: string; count: number }>;
 
   // Group emoji by user and take top 10
   const emojiByUser = new Map<string, Array<{ emoji: string; count: number }>>();

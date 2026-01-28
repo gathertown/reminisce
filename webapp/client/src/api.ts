@@ -114,8 +114,9 @@ export interface UserEmojiStats {
   top_emoji: Array<{ emoji: string; count: number }>;
 }
 
-export async function fetchUserEmojiStats(): Promise<UserEmojiStats[]> {
-  const response = await fetch(`${API_BASE}/users/emoji-stats`);
+export async function fetchUserEmojiStats(customOnly = false): Promise<UserEmojiStats[]> {
+  const params = customOnly ? "?custom_only=true" : "";
+  const response = await fetch(`${API_BASE}/users/emoji-stats${params}`);
   if (!response.ok) throw new Error("Failed to fetch user emoji stats");
   return response.json();
 }

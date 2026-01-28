@@ -4,13 +4,18 @@ import remarkGfm from "remark-gfm";
 
 interface Props {
   content: string;
+  referencesFrom?: string; // Optional: extract references from a different string (e.g., full summary)
 }
 
-type CitationMap = Map<string, { channelId: string; ts: string }>;
+type CitationMap = Map<string, { channelId: string; ts: string; threadTs?: string }>;
 
-function getSlackMessageUrl(channelId: string, ts: string): string {
+function getSlackMessageUrl(channelId: string, ts: string, threadTs?: string): string {
   const tsWithoutDot = ts.replace(".", "");
-  return `https://gather-town.slack.com/archives/${channelId}/p${tsWithoutDot}`;
+  let url = `https://gather-town.slack.com/archives/${channelId}/p${tsWithoutDot}`;
+  if (threadTs) {
+    url += `?thread_ts=${threadTs}&cid=${channelId}`;
+  }
+  return url;
 }
 
 function parseReferences(content: string): CitationMap {
@@ -20,13 +25,13 @@ function parseReferences(content: string): CitationMap {
   const refMatch = content.match(/## References\n([\s\S]*?)(?:\n##|$)/);
   if (!refMatch) return citations;
   
-  // Parse each reference line: [N]: channel_id|message_ts
+  // Parse each reference line: [N]: channel_id|message_ts or [N]: channel_id|message_ts|thread_ts
   const lines = refMatch[1].split("\n");
   for (const line of lines) {
-    const match = line.match(/\[(\d+)\]:\s*([^|\s]+)\|(\S+)/);
+    const match = line.match(/\[(\d+)\]:\s*([^|\s]+)\|([^|\s]+)(?:\|(\S+))?/);
     if (match) {
-      const [, num, channelId, ts] = match;
-      citations.set(num, { channelId, ts });
+      const [, num, channelId, ts, threadTs] = match;
+      citations.set(num, { channelId, ts, threadTs });
     }
   }
   
@@ -62,7 +67,7 @@ function renderTextWithCitations(
       parts.push(
         <a
           key={`${match.index}-${citationNum}`}
-          href={getSlackMessageUrl(citation.channelId, citation.ts)}
+          href={getSlackMessageUrl(citation.channelId, citation.ts, citation.threadTs)}
           target="_blank"
           rel="noopener noreferrer"
           style={styles.citation}
@@ -87,14 +92,16 @@ function renderTextWithCitations(
   return parts;
 }
 
-export default function CitedMarkdown({ content }: Props) {
-  const citations = useMemo(() => parseReferences(content), [content]);
+export default function CitedMarkdown({ content, referencesFrom }: Props) {
+  const citations = useMemo(() => parseReferences(referencesFrom || content), [referencesFrom, content]);
   const cleanContent = useMemo(() => removeReferencesSection(content), [content]);
   
   return (
     <ReactMarkdown
       remarkPlugins={[remarkGfm]}
       components={{
+        hr: () => null,
+        del: ({ children }) => <>~{children}~</>,
         text: ({ children }) => {
           if (typeof children === "string") {
             return <>{renderTextWithCitations(children, citations)}</>;

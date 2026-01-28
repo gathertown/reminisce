@@ -28,7 +28,7 @@ async function main() {
   const dryRun = values["dry-run"];
 
   const exportStart = new Date(2020, 6, 23);
-  const exportEnd = new Date(2025, 8, 29);
+  const exportEnd = new Date(2026, 1, 28); // February 28, 2026
 
   const filterFrom = values.from ? new Date(values.from) : null;
   const filterTo = values.to ? new Date(values.to) : null;

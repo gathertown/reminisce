@@ -188,8 +188,8 @@ async function summarizePeriod(
   const generateSummary = provider === "amp" ? generateSummaryWithAmp : generateSummaryWithClaude;
   let summary = await generateSummary(type, range.label, startISO, endISO);
 
-  // Strip any preamble before the executive summary
-  const execSummaryMatch = summary.match(/^(#+\s*(Executive Summary|1\.\s*Executive Summary))/im);
+  // Strip any preamble before the overview/executive summary
+  const execSummaryMatch = summary.match(/^(#+\s*(Overview|Executive Summary|1\.\s*Overview|1\.\s*Executive Summary))/im);
   if (execSummaryMatch && execSummaryMatch.index !== undefined && execSummaryMatch.index > 0) {
     summary = summary.slice(execSummaryMatch.index);
   }

@@ -42,12 +42,12 @@ function parseSlackMessage(
     const patterns = [
       { regex: /<@([UW][A-Z0-9]+)(?:\|[^>]*)?>/, type: "user" },
       { regex: /<#([C][A-Z0-9]+)\|([^>]+)>/, type: "channel" },
+      { regex: /<!(channel|here|everyone)(?:\|[^>]*)?>/, type: "broadcast" },
       { regex: /<(https?:\/\/[^|>]+)(?:\|([^>]+))?>/, type: "link" },
       { regex: /<(mailto:[^|>]+)(?:\|([^>]+))?>/, type: "mailto" },
       { regex: /:([a-z0-9_+\-]+):/, type: "emoji" },
       { regex: /\*([^*]+)\*/, type: "bold" },
       { regex: /_([^_]+)_/, type: "italic" },
-      { regex: /~([^~]+)~/, type: "strike" },
       { regex: /`([^`]+)`/, type: "code" },
     ];
 
@@ -94,6 +94,15 @@ function parseSlackMessage(
         );
         break;
       }
+      case "broadcast": {
+        const broadcastType = match[1];
+        result.push(
+          <span key={key++} style={styles.mention}>
+            @{broadcastType}
+          </span>
+        );
+        break;
+      }
       case "link":
       case "mailto": {
         const url = match[1];
@@ -117,9 +126,6 @@ function parseSlackMessage(
         break;
       case "italic":
         result.push(<em key={key++}>{parseSlackMessage(match[1], users, emojiMap)}</em>);
-        break;
-      case "strike":
-        result.push(<s key={key++}>{parseSlackMessage(match[1], users, emojiMap)}</s>);
         break;
       case "code":
         result.push(<code key={key++} style={styles.code}>{match[1]}</code>);

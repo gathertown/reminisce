@@ -96,8 +96,8 @@ sqlite3 "${DB_PATH}" "SELECT f.name, f.filetype, c.name as channel FROM files f 
 
 Your summary should have two parts:
 
-### 1. Executive Summary
-Start with a brief 2-4 sentence executive summary capturing the most important things that happened this period. This should give the reader a quick sense of what the week was about.
+### 1. Overview
+Start with a brief 2-4 sentence overview capturing the most important things that happened this period. This should give the reader a quick sense of what the week was about.
 
 ### 2. Key Events
 Follow with a flat bulleted list (avoid nested bullets unless truly necessary) of all key events, decisions, debates, milestones, and memorable moments. Each bullet should follow this format:
@@ -113,18 +113,21 @@ Every factual claim or event should be cited with inline references to the sourc
 At the end of your summary, include a **References** section listing all citations in this exact format:
 \`\`\`
 ## References
-[1]: channel_id|message_ts
+[1]: channel_id|message_ts|thread_ts
 [2]: channel_id|message_ts
 \`\`\`
+
+- For threaded replies, include all three parts: channel_id|message_ts|thread_ts (thread_ts is the ts of the parent message)
+- For top-level messages, omit thread_ts: channel_id|message_ts
 
 For example:
 \`\`\`
 ## References
 [1]: general|1596144910.000100
-[2]: founders|1596167516.066800
+[2]: founders|1596167516.066800|1596167500.066000
 \`\`\`
 
-When querying messages, always capture the channel_id (or channel name for public channels) and ts fields so you can cite them. Multiple claims can share the same citation if they come from the same message.
+When querying messages, always capture the channel_id (or channel name for public channels), ts, and thread_ts fields so you can cite them properly. Multiple claims can share the same citation if they come from the same message.
 
 ### 4. Inline Images
 When an image adds to the narrative (e.g., a screenshot of a shipped feature, a celebratory moment, a whiteboard sketch), include it inline using markdown:

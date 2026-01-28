@@ -24,6 +24,21 @@ function setUrlParams(type: PeriodType, id: number | null) {
   window.history.pushState({}, "", newUrl);
 }
 
+function splitSummary(summary: string): { overview: string; rest: string } {
+  // Find where Key Events section starts (or similar next section)
+  const keyEventsMatch = summary.match(/\n(#{1,3}\s*(2\.\s*)?Key Events)/i);
+  
+  if (keyEventsMatch && keyEventsMatch.index !== undefined) {
+    return {
+      overview: summary.slice(0, keyEventsMatch.index).trim(),
+      rest: summary.slice(keyEventsMatch.index).trim(),
+    };
+  }
+  
+  // Fallback: return everything as overview if no Key Events section found
+  return { overview: summary, rest: "" };
+}
+
 export default function App() {
   const urlParams = getUrlParams();
   const [periodType, setPeriodType] = useState<PeriodType>(urlParams.type);
@@ -200,7 +215,7 @@ export default function App() {
                     {yearPeriods.map((period) => (
                       <button
                         key={period.id}
-                        onMouseEnter={() => selectPeriod(period)}
+                        onClick={() => selectPeriod(period)}
                         style={{
                           ...styles.periodItem,
                           ...(selectedPeriod?.id === period.id ? styles.periodItemActive : {}),
@@ -221,7 +236,7 @@ export default function App() {
               periods.map((period) => (
                 <button
                   key={period.id}
-                  onMouseEnter={() => selectPeriod(period)}
+                  onClick={() => selectPeriod(period)}
                   style={{
                     ...styles.periodItem,
                     ...(selectedPeriod?.id === period.id ? styles.periodItemActive : {}),
@@ -244,6 +259,15 @@ export default function App() {
               <p style={styles.dateRange}>
                 {selectedPeriod.start_date} to {selectedPeriod.end_date}
               </p>
+
+              {selectedPeriod.summary && (() => {
+                const { overview } = splitSummary(selectedPeriod.summary);
+                return overview ? (
+                  <div className="markdown-content" style={styles.overview}>
+                    <CitedMarkdown content={overview} referencesFrom={selectedPeriod.summary} />
+                  </div>
+                ) : null;
+              })()}
 
               {selectedPeriod.images.length > 0 && (
                 <div
@@ -279,9 +303,14 @@ export default function App() {
 
               <TopMessages periodId={selectedPeriod.id} />
 
-              <div className="markdown-content">
-                <CitedMarkdown content={selectedPeriod.summary || ""} />
-              </div>
+              {selectedPeriod.summary && (() => {
+                const { rest } = splitSummary(selectedPeriod.summary);
+                return rest ? (
+                  <div className="markdown-content">
+                    <CitedMarkdown content={rest} referencesFrom={selectedPeriod.summary} />
+                  </div>
+                ) : null;
+              })()}
             </article>
           ) : (
             <div style={styles.placeholder}>
@@ -296,9 +325,10 @@ export default function App() {
 
 const styles: { [key: string]: React.CSSProperties } = {
   container: {
-    minHeight: "100vh",
+    height: "100vh",
     display: "flex",
     flexDirection: "column",
+    overflow: "hidden",
   },
   header: {
     padding: "24px 32px",
@@ -343,13 +373,16 @@ const styles: { [key: string]: React.CSSProperties } = {
     display: "flex",
     flex: 1,
     overflow: "hidden",
+    minHeight: 0,
   },
   sidebar: {
     width: "280px",
     borderRight: "1px solid #e0e0e0",
     background: "#fafafa",
-    overflow: "auto",
+    overflowY: "auto",
+    overflowX: "hidden",
     padding: "16px 0",
+    flexShrink: 0,
   },
   sidebarTitle: {
     fontSize: "11px",
@@ -407,9 +440,11 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   main: {
     flex: 1,
-    overflow: "auto",
+    overflowY: "auto",
+    overflowX: "hidden",
     padding: "48px 32px",
     background: "#fff",
+    minHeight: 0,
   },
   article: {
     maxWidth: "720px",
@@ -426,10 +461,11 @@ const styles: { [key: string]: React.CSSProperties } = {
   dateRange: {
     fontSize: "14px",
     color: "#888",
-    marginBottom: "32px",
+    marginBottom: "24px",
     fontStyle: "italic",
-    borderBottom: "1px solid #e0e0e0",
-    paddingBottom: "24px",
+  },
+  overview: {
+    marginBottom: "32px",
   },
   imageGallery: {
     marginBottom: "32px",

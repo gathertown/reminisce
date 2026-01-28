@@ -8,7 +8,12 @@ export default function EmojisPage() {
   const [emojiMap, setEmojiMap] = useState<EmojiMap>({});
   const [loading, setLoading] = useState(true);
   const [titleText, setTitleText] = useState("Reminisce");
+  const [filter, setFilter] = useState("");
   const mainRef = useRef<HTMLElement>(null);
+
+  const filteredUsers = filter
+    ? users.filter((u) => u.name.toLowerCase().includes(filter.toLowerCase()))
+    : users;
 
   useEffect(() => {
     Promise.all([fetchUserEmojiStats(), fetchEmoji()])
@@ -50,11 +55,19 @@ export default function EmojisPage() {
             </a>
           </header>
           <div style={styles.pageContainer}>
+            <input
+              type="text"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              placeholder="Filter by name..."
+              style={styles.filterInput}
+            />
+
             {loading && <p style={styles.loading}>Loading...</p>}
 
-            {!loading && users.length > 0 && (
+            {!loading && filteredUsers.length > 0 && (
               <div style={styles.userList}>
-                {users.map((user) => (
+                {filteredUsers.map((user) => (
                   <div key={user.id} style={styles.userRow}>
                     <img
                       src={user.image_url || "https://ca.slack-edge.com/T017NA5LEV9-USLACKBOT-sv41d8cd98f0-48"}
@@ -80,8 +93,10 @@ export default function EmojisPage() {
               </div>
             )}
 
-            {!loading && users.length === 0 && (
-              <p style={styles.noResults}>No emoji usage data found</p>
+            {!loading && filteredUsers.length === 0 && (
+              <p style={styles.noResults}>
+                {filter ? `No users matching "${filter}"` : "No emoji usage data found"}
+              </p>
             )}
           </div>
         </main>
@@ -136,6 +151,17 @@ const styles: { [key: string]: React.CSSProperties } = {
     margin: "0 auto",
     paddingLeft: "75px",
     paddingTop: "30px",
+  },
+  filterInput: {
+    width: "100%",
+    maxWidth: "300px",
+    padding: "10px 14px",
+    fontSize: "15px",
+    border: "1px solid #e0e0e0",
+    borderRadius: "6px",
+    outline: "none",
+    fontFamily: '"Inter", sans-serif',
+    marginBottom: "24px",
   },
   loading: {
     color: "#888",

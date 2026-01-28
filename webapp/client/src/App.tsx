@@ -309,6 +309,9 @@ export default function App() {
             />
           </div>
           <div style={styles.periodListContainer}>
+            <a href="/search" style={styles.searchLink}>
+              Search
+            </a>
             {loading && !selectedPeriod && <p style={styles.loading}>Loading...</p>}
             {error && <p style={styles.error}>{error}</p>}
 
@@ -506,6 +509,15 @@ const styles: { [key: string]: React.CSSProperties } = {
   periodListContainer: {
     paddingTop: "100px",
     paddingBottom: "16px",
+  },
+  searchLink: {
+    display: "block",
+    padding: "8px 16px",
+    fontSize: "14px",
+    fontFamily: '"Inter", sans-serif',
+    color: "#272DCE",
+    textDecoration: "none",
+    marginBottom: "8px",
   },
   yearHeading: {
     fontSize: "13px",

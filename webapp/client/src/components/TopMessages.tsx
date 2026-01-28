@@ -18,6 +18,7 @@ export default function TopMessages({ periodId }: Props) {
   const [users, setUsers] = useState<UsersMap>({});
   const [emojiMap, setEmojiMap] = useState<EmojiMap>({});
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [sortBy, setSortBy] = useState<SortBy>("reactions");
 
   useEffect(() => {
@@ -30,6 +31,7 @@ export default function TopMessages({ periodId }: Props) {
         setMessages(response.messages);
         setUsers(response.users);
         setEmojiMap(emoji);
+        setHasLoaded(true);
       })
       .catch(() => setMessages([]))
       .finally(() => setLoading(false));
@@ -44,11 +46,13 @@ export default function TopMessages({ periodId }: Props) {
     window.open(getSlackMessageUrl(msg.channel_id, msg.ts), "_blank");
   }, []);
 
-  if (loading) {
+  // Initial loading state
+  if (!hasLoaded && loading) {
     return <div style={styles.loading}>Loading top messages...</div>;
   }
 
-  if (messages.length === 0) {
+  // No messages to show
+  if (!loading && messages.length === 0) {
     return null;
   }
 
@@ -71,7 +75,7 @@ export default function TopMessages({ periodId }: Props) {
           </button>
         </div>
       </div>
-      <div style={styles.messageList}>
+      <div style={{ ...styles.messageList, opacity: loading ? 0.5 : 1 }}>
         {messages.map((msg) => (
           <div
             key={msg.id}

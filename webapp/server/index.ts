@@ -263,28 +263,19 @@ app.get("/api/search", (c) => {
 
   const db = getDb();
 
-  // Escape FTS5 special characters and wrap terms in quotes for literal matching
-  const ftsQuery = query
-    .replace(/"/g, '""')
-    .split(/\s+/)
-    .filter(term => term.length > 0)
-    .map(term => `"${term}"`)
-    .join(' ');
+  // Pass query directly to FTS5 to allow search operators (AND, OR, NOT, -, *, "phrases", NEAR)
+  const ftsQuery = query.trim();
 
-  if (!ftsQuery) {
-    db.close();
-    return c.json({ messages: [], users: {}, total: 0 });
-  }
+  try {
+    // Get total count using FTS5
+    const countResult = db.prepare(`
+      SELECT COUNT(*) as total
+      FROM messages_fts
+      WHERE messages_fts MATCH ?
+    `).get(ftsQuery) as { total: number };
 
-  // Get total count using FTS5
-  const countResult = db.prepare(`
-    SELECT COUNT(*) as total
-    FROM messages_fts
-    WHERE messages_fts MATCH ?
-  `).get(ftsQuery) as { total: number };
-
-  // Get messages with reaction counts, sorted by reactions using FTS5
-  const messages = db.prepare(`
+    // Get messages with reaction counts, sorted by reactions using FTS5
+    const messages = db.prepare(`
     SELECT
       m.id,
       m.text,
@@ -354,8 +345,13 @@ app.get("/api/search", (c) => {
     };
   }
 
-  db.close();
-  return c.json({ messages: result, users: usersMap, total: countResult.total });
+    db.close();
+    return c.json({ messages: result, users: usersMap, total: countResult.total });
+  } catch (e) {
+    db.close();
+    // Return empty results for invalid FTS syntax
+    return c.json({ messages: [], users: {}, total: 0, error: "Invalid search syntax" });
+  }
 });
 
 // Health check

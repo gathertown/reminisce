@@ -54,10 +54,14 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [titleText, setTitleText] = useState("Reminisce");
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const [thumbPosition, setThumbPosition] = useState({ top: 100, height: 28 });
   const periodCache = useRef<PeriodCache>(new Map());
   const mainRef = useRef<HTMLElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const periodRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
 
-  // Animate title on scroll
+  // Animate title on scroll and track scroll progress
   useEffect(() => {
     const main = mainRef.current;
     if (!main) return;
@@ -67,15 +71,46 @@ export default function App() {
 
     const handleScroll = () => {
       const scrollTop = main.scrollTop;
-      const progress = Math.min(scrollTop / scrollThreshold, 1);
-      const lettersToRemove = Math.floor(progress * (fullTitle.length - 1));
+      const scrollHeight = main.scrollHeight - main.clientHeight;
+
+      // Title animation
+      const titleProgress = Math.min(scrollTop / scrollThreshold, 1);
+      const lettersToRemove = Math.floor(titleProgress * (fullTitle.length - 1));
       const newTitle = fullTitle.slice(0, fullTitle.length - lettersToRemove);
       setTitleText(newTitle);
+
+      // Scroll progress for timeline indicator
+      const progress = scrollHeight > 0 ? scrollTop / scrollHeight : 0;
+      setScrollProgress(progress);
     };
 
     main.addEventListener("scroll", handleScroll);
     return () => main.removeEventListener("scroll", handleScroll);
   }, []);
+
+  // Update thumb position based on selected period and scroll progress
+  useEffect(() => {
+    if (!selectedPeriod || !sidebarRef.current) return;
+
+    const periodButton = periodRefs.current.get(selectedPeriod.id);
+    if (!periodButton) return;
+
+    const sidebarRect = sidebarRef.current.getBoundingClientRect();
+    const buttonRect = periodButton.getBoundingClientRect();
+
+    const baseTop = buttonRect.top - sidebarRect.top + sidebarRef.current.scrollTop;
+    const labelHeight = buttonRect.height;
+
+    // Shrink thumb height based on scroll progress, keeping bottom edge fixed
+    const minHeight = 3; // Minimum thumb height
+    const newHeight = labelHeight - scrollProgress * (labelHeight - minHeight);
+    const topOffset = labelHeight - newHeight; // Move top down to keep bottom fixed
+
+    setThumbPosition({
+      top: baseTop + topOffset,
+      height: newHeight,
+    });
+  }, [selectedPeriod, scrollProgress, periods]);
 
   const loadPeriodById = useCallback(async (id: number) => {
     // Check cache first
@@ -246,7 +281,17 @@ export default function App() {
   return (
     <div style={styles.container}>
       <div style={styles.content}>
-        <aside style={styles.sidebar} className="sidebar-no-scrollbar">
+        <aside ref={sidebarRef} style={styles.sidebar} className="sidebar-no-scrollbar">
+          {/* Timeline indicator track */}
+          <div style={styles.timelineTrack}>
+            <div
+              style={{
+                ...styles.timelineThumb,
+                top: thumbPosition.top,
+                height: thumbPosition.height,
+              }}
+            />
+          </div>
           <div style={styles.periodListContainer}>
             {loading && !selectedPeriod && <p style={styles.loading}>Loading...</p>}
             {error && <p style={styles.error}>{error}</p>}
@@ -267,11 +312,11 @@ export default function App() {
                     {yearPeriods.map((period) => (
                       <button
                         key={period.id}
-                        onClick={() => selectPeriod(period)}
-                        style={{
-                          ...styles.periodItem,
-                          ...(selectedPeriod?.id === period.id ? styles.periodItemActive : {}),
+                        ref={(el) => {
+                          if (el) periodRefs.current.set(period.id, el);
                         }}
+                        onClick={() => selectPeriod(period)}
+                        style={styles.periodItem}
                       >
                         <span style={styles.periodLabel}>
                           {period.label.replace(` ${year}`, "")}
@@ -288,11 +333,11 @@ export default function App() {
               periods.map((period) => (
                 <button
                   key={period.id}
-                  onClick={() => selectPeriod(period)}
-                  style={{
-                    ...styles.periodItem,
-                    ...(selectedPeriod?.id === period.id ? styles.periodItemActive : {}),
+                  ref={(el) => {
+                    if (el) periodRefs.current.set(period.id, el);
                   }}
+                  onClick={() => selectPeriod(period)}
+                  style={styles.periodItem}
                 >
                   <span style={styles.periodLabel}>{period.label}</span>
                   {!period.has_summary && (
@@ -432,6 +477,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     minHeight: 0,
   },
   sidebar: {
+    position: "relative",
     width: "185px",
     background: "#fff",
     overflowY: "auto",
@@ -468,13 +514,22 @@ const styles: { [key: string]: React.CSSProperties } = {
     color: "#303030",
     cursor: "pointer",
     textAlign: "left",
-    transition: "background 0.2s",
     outline: "none",
-    borderLeft: "3px solid transparent",
   },
-  periodItemActive: {
+  timelineTrack: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    width: "3px",
+    height: "100%",
     background: "#fff",
-    borderLeft: "3px solid #272DCE",
+  },
+  timelineThumb: {
+    position: "absolute",
+    left: 0,
+    width: "3px",
+    background: "#272DCE",
+    transition: "top 0.15s ease-out, height 0.15s ease-out",
   },
   periodItemDisabled: {
     color: "#bbb",

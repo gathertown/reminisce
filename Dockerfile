@@ -3,17 +3,18 @@ FROM oven/bun:1 AS builder
 WORKDIR /app
 
 # Copy package files
-COPY package.json bun.lockb* ./
+COPY webapp/package.json webapp/bun.lockb* ./webapp/
 COPY webapp/client/package.json ./webapp/client/
-COPY webapp/server/package.json ./webapp/server/
-COPY summarizer/package.json ./summarizer/
 
 # Install dependencies
+WORKDIR /app/webapp
+RUN bun install
+WORKDIR /app/webapp/client
 RUN bun install
 
 # Copy source code
+WORKDIR /app
 COPY webapp ./webapp
-COPY summarizer ./summarizer
 
 # Build the client
 WORKDIR /app/webapp/client
@@ -28,7 +29,8 @@ COPY --from=builder /app/webapp/client/dist ./webapp/client/dist
 
 # Copy server source and dependencies
 COPY --from=builder /app/webapp/server ./webapp/server
-COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/webapp/node_modules ./webapp/node_modules
+COPY --from=builder /app/webapp/package.json ./webapp/
 
 # Create data directory
 RUN mkdir -p /app/data

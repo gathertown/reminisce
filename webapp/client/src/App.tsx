@@ -79,8 +79,10 @@ export default function App() {
       const newTitle = fullTitle.slice(0, fullTitle.length - lettersToRemove);
       setTitleText(newTitle);
 
-      // Scroll progress for timeline indicator
-      const progress = scrollHeight > 0 ? scrollTop / scrollHeight : 0;
+      // Scroll progress for timeline indicator (0 = at bottom, 1 = at top)
+      // Based on distance of viewport bottom from content bottom
+      const distanceFromBottom = scrollHeight - scrollTop;
+      const progress = scrollHeight > 0 ? distanceFromBottom / scrollHeight : 0;
       setScrollProgress(progress);
     };
 
@@ -97,19 +99,33 @@ export default function App() {
 
     const sidebarRect = sidebarRef.current.getBoundingClientRect();
     const buttonRect = periodButton.getBoundingClientRect();
+    const main = mainRef.current;
 
     const baseTop = buttonRect.top - sidebarRect.top + sidebarRef.current.scrollTop;
     const labelHeight = buttonRect.height;
 
-    // Shrink thumb height based on scroll progress, keeping bottom edge fixed
-    const minHeight = 3; // Minimum thumb height
-    const newHeight = labelHeight - scrollProgress * (labelHeight - minHeight);
-    const topOffset = labelHeight - newHeight; // Move top down to keep bottom fixed
+    // Check if content is fully visible (no scroll needed)
+    const noScrollNeeded = main && main.scrollHeight <= main.clientHeight;
 
-    setThumbPosition({
-      top: baseTop + topOffset,
-      height: newHeight,
-    });
+    if (noScrollNeeded) {
+      // Full height thumb when no scrolling needed
+      setThumbPosition({
+        top: baseTop,
+        height: labelHeight,
+      });
+    } else {
+      // Shrink thumb height based on scroll progress (1 = full, 0 = 3px min)
+      // Bottom edge moves down at half the rate, ending at 50% down the label
+      const minHeight = 3;
+      const newHeight = minHeight + scrollProgress * (labelHeight - minHeight);
+      const bottom = baseTop + labelHeight / 2 * (1 + scrollProgress);
+      const newTop = bottom - newHeight;
+
+      setThumbPosition({
+        top: newTop,
+        height: newHeight,
+      });
+    }
   }, [selectedPeriod, scrollProgress, periods]);
 
   const loadPeriodById = useCallback(async (id: number) => {

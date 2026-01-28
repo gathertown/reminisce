@@ -23,11 +23,27 @@ export default function SearchPage() {
   const [titleText, setTitleText] = useState("Reminisce");
   const [sortBy, setSortBy] = useState<SortBy>("reactions");
   const mainRef = useRef<HTMLElement>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout>>();
 
   // Load emoji on mount
   useEffect(() => {
     fetchEmoji().then(setEmojiMap);
   }, []);
+
+  // Debounced search on query change
+  useEffect(() => {
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+    }
+    debounceRef.current = setTimeout(() => {
+      handleSearch(query);
+    }, 300);
+    return () => {
+      if (debounceRef.current) {
+        clearTimeout(debounceRef.current);
+      }
+    };
+  }, [query]);
 
   const handleSearch = useCallback(async (searchQuery: string, sort: SortBy = sortBy) => {
     if (!searchQuery.trim()) {
@@ -104,6 +120,10 @@ export default function SearchPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    // Clear debounce and search immediately
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+    }
     handleSearch(query);
   };
 
@@ -226,8 +246,8 @@ export default function SearchPage() {
               </div>
             )}
 
-            {!loading && query && messages.length === 0 && (
-              <p style={styles.noResults}>No messages found for "{query}"</p>
+            {!loading && searchedQuery && messages.length === 0 && (
+              <p style={styles.noResults}>No messages found for "{searchedQuery}"</p>
             )}
           </div>
         </main>

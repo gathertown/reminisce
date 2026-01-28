@@ -167,3 +167,17 @@
 .sidebar-no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* Thin blue scrollbar for main content */
+.main-scrollbar::-webkit-scrollbar {
+  width: 3px;
+}
+
+.main-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.main-scrollbar::-webkit-scrollbar-thumb {
+  background: #272DCE;
+  border-radius: 3px;
+}

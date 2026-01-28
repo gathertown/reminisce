@@ -224,11 +224,11 @@ export default function App() {
 
   return (
     <div style={styles.container}>
+      <header style={styles.header}>
+        <h1 style={styles.title}>Reminisce</h1>
+      </header>
       <div style={styles.content}>
         <aside style={styles.sidebar} className="sidebar-no-scrollbar">
-          <div style={styles.logo}>
-            <h1 style={styles.title}>Reminisce</h1>
-          </div>
           <div style={styles.periodListContainer}>
             {loading && !selectedPeriod && <p style={styles.loading}>Loading...</p>}
             {error && <p style={styles.error}>{error}</p>}
@@ -287,7 +287,7 @@ export default function App() {
           </div>
         </aside>
 
-        <main ref={mainRef} style={styles.main}>
+        <main ref={mainRef} style={styles.main} className="main-scrollbar">
           {selectedPeriod ? (
             <article style={styles.article}>
               <h2 style={selectedPeriod.title ? styles.articleTitleSerif : styles.articleTitle}>
@@ -364,12 +364,9 @@ const styles: { [key: string]: React.CSSProperties } = {
     flexDirection: "column",
     overflow: "hidden",
   },
-  logo: {
-    padding: "20px 16px 12px 16px",
-    position: "sticky",
-    top: 0,
+  header: {
+    padding: "20px 20px 12px",
     background: "#fff",
-    zIndex: 1,
   },
   title: {
     fontSize: "42px",
@@ -418,6 +415,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     flexShrink: 0,
     scrollbarWidth: "none",
     msOverflowStyle: "none",
+    order: 1,
   },
   periodListContainer: {
     paddingBottom: "16px",
@@ -470,9 +468,11 @@ const styles: { [key: string]: React.CSSProperties } = {
     flex: 1,
     overflowY: "auto",
     overflowX: "hidden",
-    padding: "48px 32px",
+    padding: "24px 32px 48px",
     background: "#fff",
     minHeight: 0,
+    scrollbarWidth: "thin",
+    scrollbarColor: "#272DCE transparent",
   },
   article: {
     maxWidth: "720px",

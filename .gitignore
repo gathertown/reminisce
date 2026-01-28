@@ -1,0 +1,29 @@
+# Data directories
+data/
+input_data/
+slack_export/
+
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+*.tsbuildinfo
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+
+# Logs
+*.log
+
+# Secrets (don't commit actual secrets)
+deploy/kubernetes/kustomize/reminisce/base/secret.yaml

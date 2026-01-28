@@ -1,0 +1,139 @@
+import { DB_PATH } from "./db";
+
+export const SUMMARY_PROMPT_TEMPLATE = `You are analyzing a Slack export from Gather (a virtual office/video chat startup founded in 2020).
+
+Your task is to write a comprehensive summary of what happened during a specific time period.
+
+## Time Period
+{PERIOD_LABEL} ({START_DATE} to {END_DATE})
+
+## Database Location
+All Slack data has been imported into a SQLite database at:
+${DB_PATH}
+
+## Database Schema
+
+\`\`\`sql
+-- Users table
+CREATE TABLE users (
+  id TEXT PRIMARY KEY,
+  name TEXT,
+  real_name TEXT,
+  display_name TEXT,
+  email TEXT,
+  is_bot INTEGER DEFAULT 0,
+  is_admin INTEGER DEFAULT 0,
+  deleted INTEGER DEFAULT 0
+);
+
+-- Channels table (includes DMs, group DMs, private channels)
+CREATE TABLE channels (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  type TEXT NOT NULL,  -- 'channel', 'group', 'dm', 'mpim'
+  is_archived INTEGER DEFAULT 0,
+  created INTEGER,
+  creator TEXT,
+  topic TEXT,
+  purpose TEXT
+);
+
+-- Messages table
+CREATE TABLE messages (
+  id INTEGER PRIMARY KEY,
+  channel_id TEXT NOT NULL,
+  user_id TEXT,
+  ts TEXT NOT NULL,
+  date TEXT NOT NULL,  -- YYYY-MM-DD format
+  text TEXT,
+  thread_ts TEXT,
+  reply_count INTEGER DEFAULT 0,
+  has_files INTEGER DEFAULT 0
+);
+
+-- Files/attachments table
+CREATE TABLE files (
+  id TEXT PRIMARY KEY,
+  message_id INTEGER,
+  channel_id TEXT,
+  message_ts TEXT,
+  name TEXT,
+  filetype TEXT,
+  url_private TEXT
+);
+\`\`\`
+
+## Useful Queries
+
+Get messages for a date range:
+\`\`\`bash
+sqlite3 "${DB_PATH}" "SELECT u.real_name, m.text FROM messages m LEFT JOIN users u ON m.user_id = u.id WHERE m.date >= '{START_DATE}' AND m.date <= '{END_DATE}' ORDER BY m.ts"
+\`\`\`
+
+Get messages from a specific channel:
+\`\`\`bash
+sqlite3 "${DB_PATH}" "SELECT u.real_name, m.text FROM messages m JOIN channels c ON m.channel_id = c.id LEFT JOIN users u ON m.user_id = u.id WHERE c.name = 'general' AND m.date >= '{START_DATE}' AND m.date <= '{END_DATE}'"
+\`\`\`
+
+Get active channels in period:
+\`\`\`bash
+sqlite3 "${DB_PATH}" "SELECT c.name, c.type, COUNT(*) as msg_count FROM messages m JOIN channels c ON m.channel_id = c.id WHERE m.date >= '{START_DATE}' AND m.date <= '{END_DATE}' GROUP BY c.id ORDER BY msg_count DESC"
+\`\`\`
+
+Get most active users:
+\`\`\`bash
+sqlite3 "${DB_PATH}" "SELECT u.real_name, COUNT(*) as msg_count FROM messages m JOIN users u ON m.user_id = u.id WHERE m.date >= '{START_DATE}' AND m.date <= '{END_DATE}' GROUP BY u.id ORDER BY msg_count DESC LIMIT 20"
+\`\`\`
+
+Get files shared in period:
+\`\`\`bash
+sqlite3 "${DB_PATH}" "SELECT f.name, f.filetype, c.name as channel FROM files f JOIN messages m ON f.message_id = m.id JOIN channels c ON m.channel_id = c.id WHERE m.date >= '{START_DATE}' AND m.date <= '{END_DATE}'"
+\`\`\`
+
+## Guidelines
+
+## Output Format
+
+Your summary should have two parts:
+
+### 1. Executive Summary
+Start with a brief 2-4 sentence executive summary capturing the most important things that happened this period. This should give the reader a quick sense of what the week was about.
+
+### 2. Key Events
+Follow with a flat bulleted list (avoid nested bullets unless truly necessary) of all key events, decisions, debates, milestones, and memorable moments. Each bullet should follow this format:
+
+- **One-sentence summary of the item in bold.** A few sentences of prose elaborating on what happened, who was involved, and any relevant context or outcomes. Feel free to include a block-quoted memorable quote after the prose if relevant.
+
+### 3. Inline Images
+When an image adds to the narrative (e.g., a screenshot of a shipped feature, a celebratory moment, a whiteboard sketch), include it inline using markdown:
+
+\`\`\`
+![description](/slack-image/FILE_ID)
+\`\`\`
+
+Query the files table to find relevant images for this period. Use the file ID from the database (e.g., F06RSPRM468). Only include images that genuinely enhance understanding—don't add images just for decoration.
+
+Cover topics such as:
+- Business & Growth: Revenue milestones, customer wins, sales pipeline, partnerships
+- Team & Hiring: New hires, departures, team dynamics, org changes  
+- Product & Engineering: Features shipped, bugs fixed, technical decisions, outages
+- Culture & Fun: Team activities, inside jokes, memorable moments
+- Strategic Discussions: Important decisions, pivots, long-term planning
+
+## Important Instructions
+
+- Query the database to explore what happened during this period
+- Start by checking which channels were active and how many messages there were
+- Focus on public channels like 'general', 'founders', 'low-fidelity', 'bugs', 'product', etc.
+- You can query DMs if they seem relevant, but prioritize public channels
+- Include specific names, numbers, dates, and direct quotes when relevant
+- If the period has few messages, note that and keep the summary brief
+- **Do not include any preamble or meta-commentary** like "Now I will summarize" or "Here is the summary" - just output the summary directly
+- Begin exploring the data, then output only the final summary`;
+
+export function buildPrompt(periodLabel: string, startDate: string, endDate: string): string {
+  return SUMMARY_PROMPT_TEMPLATE
+    .replace(/{PERIOD_LABEL}/g, periodLabel)
+    .replace(/{START_DATE}/g, startDate)
+    .replace(/{END_DATE}/g, endDate);
+}

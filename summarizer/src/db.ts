@@ -1,0 +1,216 @@
+import { Database } from "bun:sqlite";
+import path from "path";
+
+export const DB_PATH = path.join(import.meta.dir, "../../data/reminisce.db");
+
+export function getDb() {
+  const db = new Database(DB_PATH, { create: true });
+  db.exec("PRAGMA journal_mode = WAL");
+  return db;
+}
+
+export function initDb() {
+  const db = getDb();
+
+  // Slack data tables
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      name TEXT,
+      real_name TEXT,
+      display_name TEXT,
+      email TEXT,
+      image_url TEXT,
+      is_bot INTEGER DEFAULT 0,
+      is_admin INTEGER DEFAULT 0,
+      deleted INTEGER DEFAULT 0
+    )
+  `);
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS channels (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      type TEXT NOT NULL,  -- 'channel', 'group', 'dm', 'mpim'
+      is_archived INTEGER DEFAULT 0,
+      created INTEGER,
+      creator TEXT,
+      topic TEXT,
+      purpose TEXT
+    )
+  `);
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS messages (
+      id INTEGER PRIMARY KEY,
+      channel_id TEXT NOT NULL,
+      user_id TEXT,
+      ts TEXT NOT NULL,
+      date TEXT NOT NULL,  -- YYYY-MM-DD for easy querying
+      text TEXT,
+      thread_ts TEXT,
+      reply_count INTEGER DEFAULT 0,
+      has_files INTEGER DEFAULT 0,
+      UNIQUE(channel_id, ts)
+    )
+  `);
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS files (
+      id TEXT PRIMARY KEY,
+      message_id INTEGER,
+      channel_id TEXT,
+      message_ts TEXT,
+      name TEXT,
+      filetype TEXT,
+      url_private TEXT,
+      FOREIGN KEY (message_id) REFERENCES messages(id)
+    )
+  `);
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS reactions (
+      id INTEGER PRIMARY KEY,
+      message_id INTEGER NOT NULL,
+      emoji TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      FOREIGN KEY (message_id) REFERENCES messages(id),
+      UNIQUE(message_id, emoji, user_id)
+    )
+  `);
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS emoji (
+      name TEXT PRIMARY KEY,
+      url TEXT NOT NULL,
+      is_alias INTEGER DEFAULT 0,
+      alias_for TEXT
+    )
+  `);
+
+  // Summary tables
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS periods (
+      id INTEGER PRIMARY KEY,
+      type TEXT NOT NULL,
+      start_date TEXT NOT NULL,
+      end_date TEXT NOT NULL,
+      label TEXT NOT NULL,
+      summary TEXT,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(type, start_date)
+    )
+  `);
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS period_images (
+      id INTEGER PRIMARY KEY,
+      period_id INTEGER NOT NULL,
+      file_id TEXT,
+      slack_url TEXT NOT NULL,
+      filename TEXT,
+      filetype TEXT,
+      channel TEXT,
+      message_ts TEXT,
+      FOREIGN KEY (period_id) REFERENCES periods(id)
+    )
+  `);
+
+  // Indexes
+  db.exec("CREATE INDEX IF NOT EXISTS idx_messages_date ON messages(date)");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_messages_channel ON messages(channel_id)");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_messages_user ON messages(user_id)");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_files_channel ON files(channel_id)");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_reactions_message ON reactions(message_id)");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_reactions_emoji ON reactions(emoji)");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_periods_type ON periods(type)");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_period_images_period ON period_images(period_id)");
+
+  db.close();
+  console.log("Database initialized at", DB_PATH);
+}
+
+export interface Period {
+  id: number;
+  type: "week" | "month" | "quarter";
+  start_date: string;
+  end_date: string;
+  label: string;
+  summary: string | null;
+  created_at: string;
+}
+
+export interface ImageRecord {
+  id: number;
+  period_id: number;
+  slack_url: string;
+  filename: string | null;
+  filetype: string | null;
+  channel: string | null;
+  message_ts: string | null;
+}
+
+export function insertPeriod(
+  db: Database,
+  period: Omit<Period, "id" | "created_at">
+): number {
+  const stmt = db.prepare(`
+    INSERT INTO periods (type, start_date, end_date, label, summary)
+    VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(type, start_date) DO UPDATE SET
+      summary = excluded.summary,
+      end_date = excluded.end_date,
+      label = excluded.label
+    RETURNING id
+  `);
+  const result = stmt.get(
+    period.type,
+    period.start_date,
+    period.end_date,
+    period.label,
+    period.summary
+  ) as { id: number };
+
+  return result.id;
+}
+
+export function insertPeriodImage(
+  db: Database,
+  image: Omit<ImageRecord, "id">
+): number {
+  const stmt = db.prepare(`
+    INSERT INTO period_images (period_id, slack_url, filename, filetype, channel, message_ts)
+    VALUES (?, ?, ?, ?, ?, ?)
+    RETURNING id
+  `);
+  const result = stmt.get(
+    image.period_id,
+    image.slack_url,
+    image.filename,
+    image.filetype,
+    image.channel,
+    image.message_ts
+  ) as { id: number };
+  return result.id;
+}
+
+export function clearPeriodImages(db: Database, periodId: number) {
+  db.prepare("DELETE FROM period_images WHERE period_id = ?").run(periodId);
+}
+
+export function getMessageCountForDateRange(db: Database, startDate: string, endDate: string): number {
+  const result = db.prepare(`
+    SELECT COUNT(*) as count FROM messages
+    WHERE date >= ? AND date <= ?
+  `).get(startDate, endDate) as { count: number };
+  return result.count;
+}
+
+export function getFileCountForDateRange(db: Database, startDate: string, endDate: string): number {
+  const result = db.prepare(`
+    SELECT COUNT(*) as count FROM files f
+    JOIN messages m ON f.message_id = m.id
+    WHERE m.date >= ? AND m.date <= ?
+  `).get(startDate, endDate) as { count: number };
+  return result.count;
+}

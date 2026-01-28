@@ -1,0 +1,89 @@
+export interface Period {
+  id: number;
+  type: "week" | "month" | "quarter";
+  start_date: string;
+  end_date: string;
+  label: string;
+  summary: string | null;
+  has_summary?: number;
+  created_at: string;
+}
+
+export interface ImageRecord {
+  id: number;
+  period_id: number;
+  slack_url: string;
+  filename: string | null;
+  filetype: string | null;
+  channel: string | null;
+  message_ts: string | null;
+}
+
+export interface PeriodWithImages extends Period {
+  images: ImageRecord[];
+}
+
+const API_BASE = "/api";
+
+export async function fetchPeriods(type: string): Promise<Period[]> {
+  const response = await fetch(`${API_BASE}/periods?type=${type}`);
+  if (!response.ok) throw new Error("Failed to fetch periods");
+  return response.json();
+}
+
+export async function fetchPeriod(id: number): Promise<PeriodWithImages> {
+  const response = await fetch(`${API_BASE}/periods/${id}`);
+  if (!response.ok) throw new Error("Failed to fetch period");
+  return response.json();
+}
+
+export function getImageProxyUrl(slackUrl: string): string {
+  return `${API_BASE}/files?url=${encodeURIComponent(slackUrl)}`;
+}
+
+export interface Reaction {
+  emoji: string;
+  count: number;
+}
+
+export interface TopMessage {
+  id: number;
+  text: string;
+  ts: string;
+  date: string;
+  channel_id: string;
+  user_id: string;
+  real_name: string | null;
+  display_name: string | null;
+  image_url: string | null;
+  reaction_count: number;
+  reactions: Reaction[];
+}
+
+export interface UsersMap {
+  [userId: string]: { name: string; image_url?: string };
+}
+
+export interface TopMessagesResponse {
+  messages: TopMessage[];
+  users: UsersMap;
+}
+
+export async function fetchTopMessages(periodId: number, limit = 5): Promise<TopMessagesResponse> {
+  const response = await fetch(`${API_BASE}/periods/${periodId}/top-messages?limit=${limit}`);
+  if (!response.ok) throw new Error("Failed to fetch top messages");
+  return response.json();
+}
+
+export type EmojiMap = Record<string, string>;
+
+let cachedEmoji: EmojiMap | null = null;
+
+export async function fetchEmoji(): Promise<EmojiMap> {
+  if (cachedEmoji) return cachedEmoji;
+  
+  const response = await fetch(`${API_BASE}/emoji`);
+  if (!response.ok) return {};
+  cachedEmoji = await response.json();
+  return cachedEmoji || {};
+}

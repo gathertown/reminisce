@@ -1,0 +1,18 @@
+{
+  "name": "reminisce-webapp",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently \"bun run server\" \"bun run client\"",
+    "server": "bun run --watch server/index.ts",
+    "client": "cd client && bun run dev",
+    "build": "cd client && bun run build"
+  },
+  "dependencies": {
+    "hono": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "concurrently": "^8.2.0"
+  }
+}

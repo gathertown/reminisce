@@ -1,0 +1,13 @@
+{
+  "name": "slack-summarizer",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "summarize": "bun run src/index.ts",
+    "progress": "bun run src/progress.ts",
+    "parallel": "bun run src/parallel.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "latest"
+  }
+}

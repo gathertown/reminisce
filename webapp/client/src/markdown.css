@@ -1,0 +1,164 @@
+.markdown-content {
+  color: #1a1a1a;
+  line-height: 1.6;
+  font-size: 16px;
+}
+
+.markdown-content h1 {
+  font-family: "Inter", sans-serif;
+  font-size: 1.75em;
+  font-weight: 600;
+  color: #1a1a1a;
+  margin: 1.75em 0 0.75em;
+  padding-bottom: 0.4em;
+  border-bottom: 1px solid #e0e0e0;
+  letter-spacing: -0.3px;
+}
+
+.markdown-content h2 {
+  font-family: "Inter", sans-serif;
+  font-size: 1.35em;
+  font-weight: 600;
+  color: #1a1a1a;
+  margin: 1.5em 0 0.75em;
+  letter-spacing: -0.2px;
+}
+
+.markdown-content h3 {
+  font-family: "Inter", sans-serif;
+  font-size: 1.1em;
+  font-weight: 600;
+  color: #333;
+  margin: 1.25em 0 0.5em;
+}
+
+.markdown-content h4 {
+  font-family: "Inter", sans-serif;
+  font-size: 1em;
+  font-weight: 600;
+  color: #444;
+  margin: 1em 0 0.5em;
+}
+
+.markdown-content p {
+  margin: 0.85em 0;
+}
+
+.markdown-content ul,
+.markdown-content ol {
+  margin: 0.75em 0;
+  padding-left: 1.5em;
+  line-height: 1.45;
+}
+
+.markdown-content li {
+  margin: 0.2em 0;
+}
+
+.markdown-content li > ul,
+.markdown-content li > ol {
+  margin: 0.15em 0;
+}
+
+.markdown-content strong {
+  color: #1a1a1a;
+  font-weight: 600;
+}
+
+.markdown-content em {
+  font-style: italic;
+}
+
+.markdown-content code {
+  background: #f5f5f5;
+  padding: 0.2em 0.4em;
+  border-radius: 3px;
+  font-family: "SF Mono", Menlo, Monaco, monospace;
+  font-size: 0.88em;
+  color: #c00;
+  border: 1px solid #e0e0e0;
+}
+
+.markdown-content pre {
+  background: #fafafa;
+  padding: 1em;
+  border-radius: 4px;
+  overflow-x: auto;
+  margin: 1em 0;
+  border: 1px solid #e0e0e0;
+}
+
+.markdown-content pre code {
+  background: none;
+  padding: 0;
+  color: #333;
+  border: none;
+}
+
+.markdown-content blockquote {
+  border-left: 3px solid #ccc;
+  margin: 1em 0;
+  padding: 0.5em 0 0.5em 1em;
+  color: #555;
+  background: #fafafa;
+  border-radius: 0 4px 4px 0;
+  font-style: italic;
+}
+
+.markdown-content blockquote p {
+  margin: 0.25em 0;
+}
+
+.markdown-content hr {
+  border: none;
+  border-top: 1px solid #e0e0e0;
+  margin: 2em 0;
+}
+
+.markdown-content a {
+  color: #0066cc;
+  text-decoration: none;
+}
+
+.markdown-content a:hover {
+  text-decoration: underline;
+}
+
+.markdown-content table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1em 0;
+}
+
+.markdown-content th,
+.markdown-content td {
+  border: 1px solid #e0e0e0;
+  padding: 0.5em 0.75em;
+  text-align: left;
+}
+
+.markdown-content th {
+  background: #fafafa;
+  font-family: "Inter", sans-serif;
+  font-weight: 600;
+  color: #1a1a1a;
+}
+
+.markdown-content tr:nth-child(even) {
+  background: #fafafa;
+}
+
+/* Slack message card hover effect */
+.slack-message-card {
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.slack-message-card:hover {
+  border-color: #1264a3 !important;
+}
+
+.slack-message-card a {
+  position: relative;
+  z-index: 1;
+}

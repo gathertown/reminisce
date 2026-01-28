@@ -1,0 +1,276 @@
+import { Hono } from "hono";
+import { cors } from "hono/cors";
+import { serveStatic } from "hono/bun";
+import { Database } from "bun:sqlite";
+import path from "path";
+
+const app = new Hono();
+
+// Enable CORS for development
+app.use("/*", cors());
+
+// Serve static files from the client build
+app.use("/*", serveStatic({ root: "../client/dist" }));
+
+const DB_PATH = path.join(import.meta.dir, "../../data/reminisce.db");
+
+function getDb() {
+  return new Database(DB_PATH, { readonly: true });
+}
+
+interface Period {
+  id: number;
+  type: string;
+  start_date: string;
+  end_date: string;
+  label: string;
+  summary: string | null;
+  created_at: string;
+}
+
+interface ImageRecord {
+  id: number;
+  period_id: number;
+  slack_url: string;
+  filename: string | null;
+  filetype: string | null;
+  channel: string | null;
+  message_ts: string | null;
+}
+
+// Get all periods of a type
+app.get("/api/periods", (c) => {
+  const type = c.req.query("type") || "week";
+  const db = getDb();
+
+  const periods = db
+    .prepare(
+      `SELECT id, type, start_date, end_date, label,
+              CASE WHEN summary IS NOT NULL THEN 1 ELSE 0 END as has_summary,
+              created_at
+       FROM periods
+       WHERE type = ?
+       ORDER BY start_date ASC`
+    )
+    .all(type) as (Period & { has_summary: number })[];
+
+  db.close();
+
+  return c.json(periods);
+});
+
+// Get single period with full summary and images
+app.get("/api/periods/:id", (c) => {
+  const id = parseInt(c.req.param("id"));
+  const db = getDb();
+
+  const period = db
+    .prepare("SELECT * FROM periods WHERE id = ?")
+    .get(id) as Period | null;
+
+  if (!period) {
+    db.close();
+    return c.json({ error: "Period not found" }, 404);
+  }
+
+  const images = db
+    .prepare("SELECT * FROM period_images WHERE period_id = ?")
+    .all(id) as ImageRecord[];
+
+  db.close();
+
+  return c.json({ ...period, images });
+});
+
+// Proxy Slack files with authentication (by URL)
+app.get("/api/files", async (c) => {
+  const url = c.req.query("url");
+
+  if (!url) {
+    return c.json({ error: "Missing url parameter" }, 400);
+  }
+
+  return proxySlackFile(c, url);
+});
+
+// Proxy Slack files by file ID (looks up URL from database)
+app.get("/api/slack-image/:fileId", async (c) => {
+  const fileId = c.req.param("fileId");
+  const db = getDb();
+
+  const file = db
+    .prepare("SELECT url_private FROM files WHERE id = ?")
+    .get(fileId) as { url_private: string } | null;
+
+  db.close();
+
+  if (!file || !file.url_private) {
+    return c.json({ error: "File not found" }, 404);
+  }
+
+  return proxySlackFile(c, file.url_private);
+});
+
+async function proxySlackFile(c: any, url: string) {
+  const token = process.env.SLACK_TOKEN;
+
+  if (!token) {
+    return c.json({ error: "SLACK_TOKEN not configured" }, 500);
+  }
+
+  try {
+    const response = await fetch(url, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      return c.json(
+        { error: `Slack returned ${response.status}` },
+        response.status as any
+      );
+    }
+
+    const contentType = response.headers.get("content-type") || "image/png";
+    const body = await response.arrayBuffer();
+
+    return new Response(body, {
+      headers: {
+        "Content-Type": contentType,
+        "Cache-Control": "public, max-age=86400",
+      },
+    });
+  } catch (error) {
+    console.error("Error proxying Slack file:", error);
+    return c.json({ error: "Failed to fetch file" }, 500);
+  }
+}
+
+// Get top reacted messages for a period
+app.get("/api/periods/:id/top-messages", (c) => {
+  const id = parseInt(c.req.param("id"));
+  const limit = parseInt(c.req.query("limit") || "5");
+  const db = getDb();
+
+  // Get the period's date range
+  const period = db
+    .prepare("SELECT start_date, end_date FROM periods WHERE id = ?")
+    .get(id) as { start_date: string; end_date: string } | null;
+
+  if (!period) {
+    db.close();
+    return c.json({ error: "Period not found" }, 404);
+  }
+
+  // Get top messages by total reaction count
+  const messages = db.prepare(`
+    SELECT 
+      m.id,
+      m.text,
+      m.ts,
+      m.date,
+      m.channel_id,
+      u.id as user_id,
+      u.real_name,
+      u.display_name,
+      u.image_url,
+      COUNT(r.id) as reaction_count
+    FROM messages m
+    LEFT JOIN users u ON m.user_id = u.id
+    JOIN reactions r ON r.message_id = m.id
+    WHERE m.date >= ? AND m.date <= ?
+    GROUP BY m.id
+    ORDER BY reaction_count DESC
+    LIMIT ?
+  `).all(period.start_date, period.end_date, limit) as Array<{
+    id: number;
+    text: string;
+    ts: string;
+    date: string;
+    channel_id: string;
+    user_id: string;
+    real_name: string | null;
+    display_name: string | null;
+    image_url: string | null;
+    reaction_count: number;
+  }>;
+
+  // Get reactions for each message
+  const result = messages.map((msg) => {
+    const reactions = db.prepare(`
+      SELECT emoji, COUNT(*) as count
+      FROM reactions
+      WHERE message_id = ?
+      GROUP BY emoji
+      ORDER BY count DESC
+    `).all(msg.id) as Array<{ emoji: string; count: number }>;
+
+    return {
+      ...msg,
+      reactions,
+    };
+  });
+
+  // Get all users for mention resolution
+  const users = db.prepare(`
+    SELECT id, real_name, display_name, image_url FROM users
+  `).all() as Array<{
+    id: string;
+    real_name: string | null;
+    display_name: string | null;
+    image_url: string | null;
+  }>;
+
+  const usersMap: Record<string, { name: string; image_url?: string }> = {};
+  for (const u of users) {
+    usersMap[u.id] = {
+      name: u.display_name || u.real_name || u.id,
+      image_url: u.image_url || undefined,
+    };
+  }
+
+  db.close();
+  return c.json({ messages: result, users: usersMap });
+});
+
+// Get all custom emoji
+app.get("/api/emoji", (c) => {
+  const db = getDb();
+  const emoji = db.prepare("SELECT name, url FROM emoji WHERE url != ''").all() as Array<{
+    name: string;
+    url: string;
+  }>;
+  db.close();
+
+  // Return as a map for easy lookup
+  const emojiMap: Record<string, string> = {};
+  for (const e of emoji) {
+    emojiMap[e.name] = e.url;
+  }
+  return c.json(emojiMap);
+});
+
+// Health check
+app.get("/api/health", (c) => {
+  return c.json({ status: "ok" });
+});
+
+// Fallback to index.html for SPA routing
+app.get("*", async (c) => {
+  const indexPath = path.join(import.meta.dir, "../client/dist/index.html");
+  const file = Bun.file(indexPath);
+  if (await file.exists()) {
+    return c.html(await file.text());
+  }
+  return c.notFound();
+});
+
+const port = parseInt(process.env.PORT || "3001");
+
+console.log(`Server running at http://localhost:${port}`);
+
+export default {
+  port,
+  fetch: app.fetch,
+};

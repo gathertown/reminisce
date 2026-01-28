@@ -167,8 +167,13 @@ export default function SearchPage() {
                       <div style={styles.messageText}>
                         <SlackMessage text={msg.text || ""} users={users} emojiMap={emojiMap} />
                       </div>
-                      {msg.reactions.length > 0 && (
+                      {(msg.reactions.length > 0 || msg.reply_count > 0) && (
                         <div style={styles.reactions}>
+                          {msg.reply_count > 0 && (
+                            <span style={styles.replyCount}>
+                              {msg.reply_count} {msg.reply_count === 1 ? "reply" : "replies"}
+                            </span>
+                          )}
                           {msg.reactions.slice(0, 8).map((r) => (
                             <span key={r.emoji} style={styles.reaction}>
                               <EmojiDisplay name={r.emoji} emojiMap={emojiMap} />
@@ -365,6 +370,14 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontSize: "12px",
     color: "#888",
     padding: "4px 8px",
+  },
+  replyCount: {
+    fontSize: "12px",
+    color: "#1264a3",
+    fontWeight: 500,
+    padding: "4px 8px",
+    background: "#f0f0f0",
+    borderRadius: "12px",
   },
   loadingMore: {
     textAlign: "center",

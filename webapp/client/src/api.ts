@@ -58,6 +58,7 @@ export interface TopMessage {
   display_name: string | null;
   image_url: string | null;
   reaction_count: number;
+  reply_count: number;
   reactions: Reaction[];
 }
 

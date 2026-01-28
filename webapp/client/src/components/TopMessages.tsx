@@ -53,7 +53,7 @@ export default function TopMessages({ periodId }: Props) {
 
   return (
     <div style={styles.container}>
-      <h3 style={styles.title}>Most Reacted Messages</h3>
+      <h3 style={styles.title}>Top Messages</h3>
       <div style={styles.messageList}>
         {messages.map((msg) => (
           <div
@@ -82,19 +82,26 @@ export default function TopMessages({ periodId }: Props) {
             <div style={styles.messageText}>
               <SlackMessage text={msg.text || ""} users={users} emojiMap={emojiMap} />
             </div>
-            <div style={styles.reactions}>
-              {msg.reactions.slice(0, 8).map((r) => (
-                <span key={r.emoji} style={styles.reaction}>
-                  <EmojiDisplay name={r.emoji} emojiMap={emojiMap} />
-                  <span style={styles.reactionCount}>{r.count}</span>
-                </span>
-              ))}
-              {msg.reactions.length > 8 && (
-                <span style={styles.moreReactions}>
-                  +{msg.reactions.length - 8} more
-                </span>
-              )}
-            </div>
+            {(msg.reactions.length > 0 || msg.reply_count > 0) && (
+              <div style={styles.reactions}>
+                {msg.reply_count > 0 && (
+                  <span style={styles.replyCount}>
+                    {msg.reply_count} {msg.reply_count === 1 ? "reply" : "replies"}
+                  </span>
+                )}
+                {msg.reactions.slice(0, 8).map((r) => (
+                  <span key={r.emoji} style={styles.reaction}>
+                    <EmojiDisplay name={r.emoji} emojiMap={emojiMap} />
+                    <span style={styles.reactionCount}>{r.count}</span>
+                  </span>
+                ))}
+                {msg.reactions.length > 8 && (
+                  <span style={styles.moreReactions}>
+                    +{msg.reactions.length - 8} more
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         ))}
       </div>
@@ -200,5 +207,13 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontSize: "12px",
     color: "#888",
     padding: "4px 8px",
+  },
+  replyCount: {
+    fontSize: "12px",
+    color: "#1264a3",
+    fontWeight: 500,
+    padding: "4px 8px",
+    background: "#f0f0f0",
+    borderRadius: "12px",
   },
 };

@@ -163,14 +163,15 @@ app.get("/api/periods/:id/top-messages", (c) => {
     return c.json({ error: "Period not found" }, 404);
   }
 
-  // Get top messages by total reaction count
+  // Get top messages by total reaction count + reply count
   const messages = db.prepare(`
-    SELECT 
+    SELECT
       m.id,
       m.text,
       m.ts,
       m.date,
       m.channel_id,
+      m.reply_count,
       u.id as user_id,
       u.real_name,
       u.display_name,
@@ -181,7 +182,7 @@ app.get("/api/periods/:id/top-messages", (c) => {
     JOIN reactions r ON r.message_id = m.id
     WHERE m.date >= ? AND m.date <= ?
     GROUP BY m.id
-    ORDER BY reaction_count DESC
+    ORDER BY (COUNT(r.id) + m.reply_count) DESC
     LIMIT ?
   `).all(period.start_date, period.end_date, limit) as Array<{
     id: number;
@@ -189,6 +190,7 @@ app.get("/api/periods/:id/top-messages", (c) => {
     ts: string;
     date: string;
     channel_id: string;
+    reply_count: number;
     user_id: string;
     real_name: string | null;
     display_name: string | null;
@@ -290,7 +292,7 @@ app.get("/api/search", (c) => {
       WHERE messages_fts MATCH ?
     `).get(ftsQuery) as { total: number };
 
-    // Get messages with reaction counts, sorted by reactions using FTS5
+    // Get messages with reaction counts, sorted by reactions + replies using FTS5
     const messages = db.prepare(`
     SELECT
       m.id,
@@ -298,6 +300,7 @@ app.get("/api/search", (c) => {
       m.ts,
       m.date,
       m.channel_id,
+      m.reply_count,
       u.id as user_id,
       u.real_name,
       u.display_name,
@@ -312,7 +315,7 @@ app.get("/api/search", (c) => {
       GROUP BY message_id
     ) rc ON rc.message_id = m.id
     WHERE messages_fts MATCH ?
-    ORDER BY reaction_count DESC, m.date DESC
+    ORDER BY (COALESCE(rc.reaction_count, 0) + m.reply_count) DESC, m.date DESC
     LIMIT ? OFFSET ?
   `).all(ftsQuery, limit, offset) as Array<{
     id: number;
@@ -320,6 +323,7 @@ app.get("/api/search", (c) => {
     ts: string;
     date: string;
     channel_id: string;
+    reply_count: number;
     user_id: string;
     real_name: string | null;
     display_name: string | null;

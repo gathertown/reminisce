@@ -162,3 +162,8 @@
   position: relative;
   z-index: 1;
 }
+
+/* Hide scrollbar for sidebar */
+.sidebar-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

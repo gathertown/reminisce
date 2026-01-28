@@ -81,12 +81,20 @@ export default function App() {
   }, [periodType]);
 
   useEffect(() => {
-    if (pendingPeriodId && periods.length > 0) {
-      const period = periods.find((p) => p.id === pendingPeriodId);
-      if (period?.has_summary) {
-        loadPeriodById(pendingPeriodId);
+    if (periods.length > 0) {
+      if (pendingPeriodId) {
+        const period = periods.find((p) => p.id === pendingPeriodId);
+        if (period?.has_summary) {
+          loadPeriodById(pendingPeriodId);
+        }
+        setPendingPeriodId(null);
+      } else if (!selectedPeriod) {
+        // Default to July 2020
+        const july2020 = periods.find((p) => p.start_date.startsWith("2020-07"));
+        if (july2020?.has_summary) {
+          selectPeriod(july2020);
+        }
       }
-      setPendingPeriodId(null);
     }
   }, [periods, pendingPeriodId, loadPeriodById]);
 
@@ -217,7 +225,7 @@ export default function App() {
   return (
     <div style={styles.container}>
       <div style={styles.content}>
-        <aside style={styles.sidebar}>
+        <aside style={styles.sidebar} className="sidebar-no-scrollbar">
           <div style={styles.logo}>
             <h1 style={styles.title}>Reminisce</h1>
           </div>
@@ -285,9 +293,6 @@ export default function App() {
               <h2 style={selectedPeriod.title ? styles.articleTitleSerif : styles.articleTitle}>
                 {selectedPeriod.title || selectedPeriod.label}
               </h2>
-              {selectedPeriod.title && (
-                <p style={styles.periodSubtitle}>{selectedPeriod.label}</p>
-              )}
 
               {selectedPeriod.summary && (() => {
                 const { overview } = splitSummary(selectedPeriod.summary);
@@ -360,8 +365,11 @@ const styles: { [key: string]: React.CSSProperties } = {
     overflow: "hidden",
   },
   logo: {
-    padding: "20px 16px 12px",
-    borderBottom: "1px solid #e0e0e0",
+    padding: "20px 16px 12px 16px",
+    position: "sticky",
+    top: 0,
+    background: "#fff",
+    zIndex: 1,
   },
   title: {
     fontSize: "42px",
@@ -403,18 +411,15 @@ const styles: { [key: string]: React.CSSProperties } = {
     minHeight: 0,
   },
   sidebar: {
-    width: "280px",
-    borderRight: "1px solid #e0e0e0",
+    width: "185px",
     background: "#fff",
-    display: "flex",
-    flexDirection: "column",
-    overflow: "hidden",
-    flexShrink: 0,
-  },
-  periodListContainer: {
-    flex: 1,
     overflowY: "auto",
     overflowX: "hidden",
+    flexShrink: 0,
+    scrollbarWidth: "none",
+    msOverflowStyle: "none",
+  },
+  periodListContainer: {
     paddingBottom: "16px",
   },
   yearHeading: {
@@ -437,7 +442,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     padding: "6px 16px",
     border: "none",
     background: "transparent",
-    color: "#333",
+    color: "#303030",
     cursor: "pointer",
     textAlign: "left",
     transition: "background 0.2s",
@@ -474,20 +479,20 @@ const styles: { [key: string]: React.CSSProperties } = {
     margin: "0 auto",
   },
   articleTitle: {
-    fontSize: "32px",
+    fontSize: "38px",
     fontWeight: 600,
     fontFamily: '"Inter", sans-serif',
     color: "#1a1a1a",
-    marginBottom: "4px",
+    marginBottom: "24px",
     letterSpacing: "-0.5px",
   },
   articleTitleSerif: {
-    fontSize: "32px",
+    fontSize: "38px",
     fontWeight: 400,
     fontFamily: '"Georgia", "Times New Roman", serif',
     fontStyle: "italic",
     color: "#1a1a1a",
-    marginBottom: "4px",
+    marginBottom: "24px",
   },
   periodSubtitle: {
     fontSize: "14px",

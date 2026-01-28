@@ -216,34 +216,16 @@ export default function App() {
 
   return (
     <div style={styles.container}>
-      <header style={styles.header}>
-        <h1 style={styles.title}>Reminisce</h1>
-        <p style={styles.subtitle}>Gather Slack Archive</p>
-
-        {/* Period type selector hidden for now
-        <div style={styles.tabs}>
-          {(["week", "month", "quarter"] as PeriodType[]).map((type) => (
-            <button
-              key={type}
-              onClick={() => handlePeriodTypeChange(type)}
-              style={{
-                ...styles.tab,
-                ...(periodType === type ? styles.tabActive : {}),
-              }}
-            >
-              {type.charAt(0).toUpperCase() + type.slice(1)}s
-            </button>
-          ))}
-        </div>
-        */}
-      </header>
-
       <div style={styles.content}>
         <aside style={styles.sidebar}>
-          {loading && !selectedPeriod && <p style={styles.loading}>Loading...</p>}
-          {error && <p style={styles.error}>{error}</p>}
+          <div style={styles.logo}>
+            <h1 style={styles.title}>Reminisce</h1>
+          </div>
+          <div style={styles.periodListContainer}>
+            {loading && !selectedPeriod && <p style={styles.loading}>Loading...</p>}
+            {error && <p style={styles.error}>{error}</p>}
 
-          <div style={styles.periodList}>
+            <div style={styles.periodList}>
             {periodType === "month" ? (
               // Group months by year
               (() => {
@@ -293,6 +275,7 @@ export default function App() {
                 </button>
               ))
             )}
+            </div>
           </div>
         </aside>
 
@@ -376,24 +359,22 @@ const styles: { [key: string]: React.CSSProperties } = {
     flexDirection: "column",
     overflow: "hidden",
   },
-  header: {
-    padding: "12px 32px",
+  logo: {
+    padding: "20px 16px 12px",
     borderBottom: "1px solid #e0e0e0",
-    background: "#fafafa",
   },
   title: {
     fontSize: "42px",
     fontWeight: 400,
     fontFamily: '"Sacramento", cursive',
     color: "#272DCE",
-    marginBottom: "-4px",
+    margin: 0,
     lineHeight: 1,
   },
   subtitle: {
     fontSize: "14px",
     color: "#666",
-    marginBottom: "0",
-    marginLeft: "4px",
+    margin: "0 0 0 4px",
   },
   tabs: {
     display: "flex",
@@ -424,11 +405,17 @@ const styles: { [key: string]: React.CSSProperties } = {
   sidebar: {
     width: "280px",
     borderRight: "1px solid #e0e0e0",
-    background: "#fafafa",
+    background: "#fff",
+    display: "flex",
+    flexDirection: "column",
+    overflow: "hidden",
+    flexShrink: 0,
+  },
+  periodListContainer: {
+    flex: 1,
     overflowY: "auto",
     overflowX: "hidden",
     paddingBottom: "16px",
-    flexShrink: 0,
   },
   yearHeading: {
     fontSize: "13px",
@@ -437,7 +424,6 @@ const styles: { [key: string]: React.CSSProperties } = {
     color: "#333",
     padding: "16px 16px 8px",
     margin: 0,
-    borderTop: "1px solid #e0e0e0",
   },
   periodList: {
     display: "flex",

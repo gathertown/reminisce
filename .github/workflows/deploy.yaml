@@ -6,8 +6,9 @@ on:
       - main
 
 jobs:
-  build-and-push:
+  build-and-deploy:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -18,7 +19,6 @@ jobs:
       - name: Login to Docker Hub
         uses: docker/login-action@v3
         with:
-          # Uses org-level secrets from gathertown
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
@@ -31,26 +31,24 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  deploy:
-    needs: build-and-push
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-1
 
-      - name: Set up kubeconfig
-        run: |
-          mkdir -p ~/.kube
-          echo "${{ secrets.KUBECONFIG_DEV }}" | base64 -d > ~/.kube/config
+      - name: Install kubectl
+        uses: azure/setup-kubectl@v4
+
+      - name: Update kubeconfig
+        run: aws eks update-kubeconfig --name gather-dev-us-east-1-a --region us-east-1
 
       - name: Apply Kubernetes manifests
-        run: |
-          kubectl apply -k deploy/kubernetes/kustomize/reminisce/overlays/development
+        run: kubectl apply -k deploy/kubernetes/kustomize/reminisce/overlays/development
 
       - name: Restart deployment
-        run: |
-          kubectl rollout restart deployment/reminisce -n reminisce
+        run: kubectl rollout restart deployment/reminisce -n reminisce
 
       - name: Wait for rollout
-        run: |
-          kubectl rollout status deployment/reminisce -n reminisce --timeout=120s
+        run: kubectl rollout status deployment/reminisce -n reminisce --timeout=120s

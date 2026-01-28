@@ -310,6 +310,10 @@ export default function App() {
           </div>
           <div style={styles.periodListContainer}>
             <a href="/search" style={styles.searchLink}>
+              <svg style={styles.searchIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.35-4.35" />
+              </svg>
               Search
             </a>
             {loading && !selectedPeriod && <p style={styles.loading}>Loading...</p>}
@@ -511,13 +515,19 @@ const styles: { [key: string]: React.CSSProperties } = {
     paddingBottom: "16px",
   },
   searchLink: {
-    display: "block",
+    display: "flex",
+    alignItems: "center",
+    gap: "8px",
     padding: "8px 16px",
     fontSize: "14px",
     fontFamily: '"Inter", sans-serif',
-    color: "#272DCE",
+    color: "#666",
     textDecoration: "none",
     marginBottom: "8px",
+  },
+  searchIcon: {
+    width: "16px",
+    height: "16px",
   },
   yearHeading: {
     fontSize: "13px",

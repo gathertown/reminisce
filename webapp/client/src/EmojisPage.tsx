@@ -9,11 +9,17 @@ export default function EmojisPage() {
   const [loading, setLoading] = useState(true);
   const [titleText, setTitleText] = useState("Reminisce");
   const [filter, setFilter] = useState("");
+  const [customOnly, setCustomOnly] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
 
-  const filteredUsers = filter
-    ? users.filter((u) => u.name.toLowerCase().includes(filter.toLowerCase()))
-    : users;
+  const filteredUsers = users
+    .filter((u) => !filter || u.name.toLowerCase().includes(filter.toLowerCase()))
+    .map((u) => {
+      if (!customOnly) return u;
+      const customEmoji = u.top_emoji.filter((e) => emojiMap[e.emoji]);
+      return { ...u, top_emoji: customEmoji };
+    })
+    .filter((u) => u.top_emoji.length > 0);
 
   useEffect(() => {
     Promise.all([fetchUserEmojiStats(), fetchEmoji()])
@@ -55,13 +61,24 @@ export default function EmojisPage() {
             </a>
           </header>
           <div style={styles.pageContainer}>
-            <input
-              type="text"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-              placeholder="Filter by name..."
-              style={styles.filterInput}
-            />
+            <div style={styles.controls}>
+              <input
+                type="text"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+                placeholder="Filter by name..."
+                style={styles.filterInput}
+              />
+              <label style={styles.checkboxLabel}>
+                <input
+                  type="checkbox"
+                  checked={customOnly}
+                  onChange={(e) => setCustomOnly(e.target.checked)}
+                  style={styles.checkbox}
+                />
+                Custom emoji only
+              </label>
+            </div>
 
             {loading && <p style={styles.loading}>Loading...</p>}
 
@@ -155,6 +172,12 @@ const styles: { [key: string]: React.CSSProperties } = {
     paddingLeft: "75px",
     paddingTop: "30px",
   },
+  controls: {
+    display: "flex",
+    alignItems: "center",
+    gap: "24px",
+    marginBottom: "24px",
+  },
   filterInput: {
     width: "100%",
     maxWidth: "300px",
@@ -164,7 +187,20 @@ const styles: { [key: string]: React.CSSProperties } = {
     borderRadius: "6px",
     outline: "none",
     fontFamily: '"Inter", sans-serif',
-    marginBottom: "24px",
+  },
+  checkboxLabel: {
+    display: "flex",
+    alignItems: "center",
+    gap: "8px",
+    fontSize: "14px",
+    fontFamily: '"Inter", sans-serif',
+    color: "#555",
+    cursor: "pointer",
+  },
+  checkbox: {
+    width: "16px",
+    height: "16px",
+    cursor: "pointer",
   },
   loading: {
     color: "#888",

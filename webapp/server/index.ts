@@ -263,8 +263,24 @@ app.get("/api/search", (c) => {
 
   const db = getDb();
 
-  // Pass query directly to FTS5 to allow search operators (AND, OR, NOT, -, *, "phrases", NEAR)
-  const ftsQuery = query.trim();
+  // Parse Google-style search syntax and convert to FTS5
+  // Supports: "exact phrase", -exclude, -"exclude phrase"
+  const tokens: string[] = [];
+  const regex = /(-?"[^"]+"|[^\s]+)/g;
+  let match;
+  while ((match = regex.exec(query)) !== null) {
+    const token = match[1];
+    if (token.startsWith('-"') && token.endsWith('"')) {
+      // -"phrase" → NOT "phrase"
+      tokens.push('NOT ' + token.slice(1));
+    } else if (token.startsWith('-')) {
+      // -word → NOT word
+      tokens.push('NOT ' + token.slice(1));
+    } else {
+      tokens.push(token);
+    }
+  }
+  const ftsQuery = tokens.join(' ');
 
   try {
     // Get total count using FTS5

@@ -104,7 +104,29 @@ Follow with a flat bulleted list (avoid nested bullets unless truly necessary) o
 
 - **One-sentence summary of the item in bold.** A few sentences of prose elaborating on what happened, who was involved, and any relevant context or outcomes. Feel free to include a block-quoted memorable quote after the prose if relevant.
 
-### 3. Inline Images
+### 3. Citations
+Every factual claim or event should be cited with inline references to the source messages. Use this format:
+
+\`[N]\` where N is a number, placed at the end of the statement being cited. For example:
+"The team shipped the new dashboard feature [1] and celebrated hitting 1000 users [2]."
+
+At the end of your summary, include a **References** section listing all citations in this exact format:
+\`\`\`
+## References
+[1]: channel_id|message_ts
+[2]: channel_id|message_ts
+\`\`\`
+
+For example:
+\`\`\`
+## References
+[1]: general|1596144910.000100
+[2]: founders|1596167516.066800
+\`\`\`
+
+When querying messages, always capture the channel_id (or channel name for public channels) and ts fields so you can cite them. Multiple claims can share the same citation if they come from the same message.
+
+### 4. Inline Images
 When an image adds to the narrative (e.g., a screenshot of a shipped feature, a celebratory moment, a whiteboard sketch), include it inline using markdown:
 
 \`\`\`

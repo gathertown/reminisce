@@ -6,8 +6,8 @@ metadata:
     app: reminisce
 spec:
   accessModes:
-    - ReadWriteOnce
+    - ReadWriteMany
   resources:
     requests:
       storage: 5Gi
-  storageClassName: gp2
+  storageClassName: efs-sc

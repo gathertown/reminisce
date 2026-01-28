@@ -5,7 +5,7 @@ metadata:
   labels:
     app: reminisce
 spec:
-  replicas: 1
+  replicas: 5
   selector:
     matchLabels:
       app: reminisce
@@ -61,6 +61,5 @@ spec:
         - name: data
           persistentVolumeClaim:
             claimName: reminisce-data
-      # Uncomment if using private registry:
-      # imagePullSecrets:
-      #   - name: priv-docker-registry
+      imagePullSecrets:
+        - name: priv-docker-registry

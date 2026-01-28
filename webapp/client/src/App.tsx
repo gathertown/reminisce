@@ -1,10 +1,9 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import { fetchPeriods, fetchPeriod, getImageProxyUrl } from "./api";
 import type { Period, PeriodWithImages } from "./api";
 import ImageGalleryModal from "./components/ImageGalleryModal";
 import TopMessages from "./components/TopMessages";
+import CitedMarkdown from "./components/CitedMarkdown";
 import "./markdown.css";
 
 type PeriodType = "week" | "month" | "quarter";
@@ -281,52 +280,7 @@ export default function App() {
               <TopMessages periodId={selectedPeriod.id} />
 
               <div className="markdown-content">
-                <ReactMarkdown
-                  remarkPlugins={[remarkGfm]}
-                  components={{
-                    img: ({ src, alt }) => {
-                      const imgStyle: React.CSSProperties = {
-                        maxWidth: "400px",
-                        maxHeight: "300px",
-                        width: "auto",
-                        height: "auto",
-                        borderRadius: "4px",
-                        border: "1px solid #e0e0e0",
-                        padding: "8px",
-                        background: "#fafafa",
-                        margin: "24px 0",
-                        display: "block",
-                        boxShadow: "0 1px 3px rgba(0,0,0,0.08)",
-                      };
-                      // Handle /slack-image/FILE_ID format - proxy through backend
-                      if (src?.startsWith("/slack-image/")) {
-                        return (
-                          <img
-                            src={`/api${src}`}
-                            alt={alt || "Image"}
-                            style={imgStyle}
-                            loading="lazy"
-                          />
-                        );
-                      }
-                      // Handle old slack:// format for backwards compatibility
-                      if (src?.startsWith("slack://")) {
-                        const fileId = src.replace("slack://", "");
-                        return (
-                          <img
-                            src={`/api/slack-image/${fileId}`}
-                            alt={alt || "Image"}
-                            style={imgStyle}
-                            loading="lazy"
-                          />
-                        );
-                      }
-                      return <img src={src} alt={alt} style={imgStyle} />;
-                    },
-                  }}
-                >
-                  {selectedPeriod.summary || ""}
-                </ReactMarkdown>
+                <CitedMarkdown content={selectedPeriod.summary || ""} />
               </div>
             </article>
           ) : (

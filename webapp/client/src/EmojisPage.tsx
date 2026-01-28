@@ -85,6 +85,7 @@ export default function EmojisPage() {
                       {user.top_emoji.map((e, idx) => (
                         <span key={idx} style={styles.emojiItem}>
                           <EmojiDisplay name={e.emoji} emojiMap={emojiMap} size={28} />
+                          <span style={styles.emojiCount}>{e.count}</span>
                         </span>
                       ))}
                     </div>
@@ -209,9 +210,15 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   emojiItem: {
     display: "inline-flex",
+    flexDirection: "column",
     alignItems: "center",
     justifyContent: "center",
-    width: "36px",
-    height: "36px",
+    minWidth: "40px",
+  },
+  emojiCount: {
+    fontSize: "11px",
+    color: "#888",
+    marginTop: "2px",
+    fontFamily: '"Inter", sans-serif',
   },
 };

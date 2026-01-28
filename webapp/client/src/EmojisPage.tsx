@@ -226,5 +226,6 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontSize: "11px",
     color: "#888",
     fontFamily: '"Inter", sans-serif',
+    marginTop: "4px",
   },
 };

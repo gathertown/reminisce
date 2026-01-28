@@ -263,17 +263,27 @@ app.get("/api/search", (c) => {
 
   const db = getDb();
 
-  // Search messages using LIKE for simple full-text search
-  const searchPattern = `%${query}%`;
+  // Escape FTS5 special characters and wrap terms in quotes for literal matching
+  const ftsQuery = query
+    .replace(/"/g, '""')
+    .split(/\s+/)
+    .filter(term => term.length > 0)
+    .map(term => `"${term}"`)
+    .join(' ');
 
-  // Get total count
+  if (!ftsQuery) {
+    db.close();
+    return c.json({ messages: [], users: {}, total: 0 });
+  }
+
+  // Get total count using FTS5
   const countResult = db.prepare(`
-    SELECT COUNT(DISTINCT m.id) as total
-    FROM messages m
-    WHERE m.text LIKE ?
-  `).get(searchPattern) as { total: number };
+    SELECT COUNT(*) as total
+    FROM messages_fts
+    WHERE messages_fts MATCH ?
+  `).get(ftsQuery) as { total: number };
 
-  // Get messages with reaction counts, sorted by reactions
+  // Get messages with reaction counts, sorted by reactions using FTS5
   const messages = db.prepare(`
     SELECT
       m.id,
@@ -286,17 +296,18 @@ app.get("/api/search", (c) => {
       u.display_name,
       u.image_url,
       COALESCE(rc.reaction_count, 0) as reaction_count
-    FROM messages m
+    FROM messages_fts fts
+    INNER JOIN messages m ON m.id = fts.rowid
     LEFT JOIN users u ON m.user_id = u.id
     LEFT JOIN (
       SELECT message_id, COUNT(*) as reaction_count
       FROM reactions
       GROUP BY message_id
     ) rc ON rc.message_id = m.id
-    WHERE m.text LIKE ?
+    WHERE fts MATCH ?
     ORDER BY reaction_count DESC, m.date DESC
     LIMIT ? OFFSET ?
-  `).all(searchPattern, limit, offset) as Array<{
+  `).all(ftsQuery, limit, offset) as Array<{
     id: number;
     text: string;
     ts: string;

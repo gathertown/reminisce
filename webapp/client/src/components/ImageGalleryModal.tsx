@@ -10,8 +10,40 @@ interface Props {
 
 export default function ImageGalleryModal({ images, isOpen, onClose }: Props) {
   const [visibleCount, setVisibleCount] = useState(24);
-  const [selectedImage, setSelectedImage] = useState<ImageRecord | null>(null);
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+
+  const selectedImage = selectedIndex !== null ? images[selectedIndex] : null;
+
+  const goToPrevious = useCallback(() => {
+    if (selectedIndex !== null && selectedIndex > 0) {
+      setSelectedIndex(selectedIndex - 1);
+    }
+  }, [selectedIndex]);
+
+  const goToNext = useCallback(() => {
+    if (selectedIndex !== null && selectedIndex < images.length - 1) {
+      setSelectedIndex(selectedIndex + 1);
+    }
+  }, [selectedIndex, images.length]);
+
+  // Keyboard navigation
+  useEffect(() => {
+    if (selectedIndex === null) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft") {
+        goToPrevious();
+      } else if (e.key === "ArrowRight") {
+        goToNext();
+      } else if (e.key === "Escape") {
+        setSelectedIndex(null);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedIndex, goToPrevious, goToNext]);
 
   const checkAndLoadMore = useCallback(() => {
     const el = contentRef.current;
@@ -24,7 +56,7 @@ export default function ImageGalleryModal({ images, isOpen, onClose }: Props) {
   useEffect(() => {
     if (isOpen) {
       setVisibleCount(24);
-      setSelectedImage(null);
+      setSelectedIndex(null);
       document.body.style.overflow = "hidden";
       // Check if we need to load more after initial render
       setTimeout(checkAndLoadMore, 100);
@@ -68,7 +100,7 @@ export default function ImageGalleryModal({ images, isOpen, onClose }: Props) {
               <div
                 key={img.id}
                 style={styles.imageWrapper}
-                onClick={() => setSelectedImage(img)}
+                onClick={() => setSelectedIndex(images.indexOf(img))}
               >
                 <img
                   src={getImageProxyUrl(img.slack_url)}
@@ -92,20 +124,37 @@ export default function ImageGalleryModal({ images, isOpen, onClose }: Props) {
       </div>
 
       {selectedImage && (
-        <div style={styles.lightbox} onClick={(e) => { e.stopPropagation(); setSelectedImage(null); }}>
+        <div style={styles.lightbox} onClick={(e) => { e.stopPropagation(); setSelectedIndex(null); }}>
+          {selectedIndex !== null && selectedIndex > 0 && (
+            <button
+              style={styles.chevronLeft}
+              onClick={(e) => { e.stopPropagation(); goToPrevious(); }}
+            >
+              ‹
+            </button>
+          )}
           <img
             src={getImageProxyUrl(selectedImage.slack_url)}
             alt={selectedImage.filename || "Image"}
             style={styles.lightboxImage}
             onClick={(e) => e.stopPropagation()}
           />
+          {selectedIndex !== null && selectedIndex < images.length - 1 && (
+            <button
+              style={styles.chevronRight}
+              onClick={(e) => { e.stopPropagation(); goToNext(); }}
+            >
+              ›
+            </button>
+          )}
           <div style={styles.lightboxInfo}>
             {selectedImage.filename && <span>{selectedImage.filename}</span>}
             {selectedImage.channel && <span>#{selectedImage.channel}</span>}
+            <span style={styles.imageCounter}>{selectedIndex! + 1} / {images.length}</span>
           </div>
           <button
             style={styles.lightboxClose}
-            onClick={() => setSelectedImage(null)}
+            onClick={() => setSelectedIndex(null)}
           >
             ✕
           </button>
@@ -239,5 +288,38 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontSize: "32px",
     color: "#fff",
     cursor: "pointer",
+  },
+  chevronLeft: {
+    position: "absolute",
+    left: "24px",
+    top: "50%",
+    transform: "translateY(-50%)",
+    background: "rgba(255, 255, 255, 0.2)",
+    border: "none",
+    fontSize: "48px",
+    color: "#fff",
+    cursor: "pointer",
+    padding: "8px 16px",
+    borderRadius: "4px",
+    lineHeight: 1,
+    transition: "background 0.15s",
+  },
+  chevronRight: {
+    position: "absolute",
+    right: "24px",
+    top: "50%",
+    transform: "translateY(-50%)",
+    background: "rgba(255, 255, 255, 0.2)",
+    border: "none",
+    fontSize: "48px",
+    color: "#fff",
+    cursor: "pointer",
+    padding: "8px 16px",
+    borderRadius: "4px",
+    lineHeight: 1,
+    transition: "background 0.15s",
+  },
+  imageCounter: {
+    opacity: 0.7,
   },
 };

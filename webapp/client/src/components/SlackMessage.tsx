@@ -43,6 +43,7 @@ function parseSlackMessage(
       { regex: /<@([UW][A-Z0-9]+)(?:\|[^>]*)?>/, type: "user" },
       { regex: /<#([C][A-Z0-9]+)\|([^>]+)>/, type: "channel" },
       { regex: /<!(channel|here|everyone)(?:\|[^>]*)?>/, type: "broadcast" },
+      { regex: /<!subteam\^[A-Z0-9]+\|@([^>]+)>/, type: "subteam" },
       { regex: /<(https?:\/\/[^|>]+)(?:\|([^>]+))?>/, type: "link" },
       { regex: /<(mailto:[^|>]+)(?:\|([^>]+))?>/, type: "mailto" },
       { regex: /:([a-z0-9_+\-]+):/, type: "emoji" },
@@ -99,6 +100,15 @@ function parseSlackMessage(
         result.push(
           <span key={key++} style={styles.mention}>
             @{broadcastType}
+          </span>
+        );
+        break;
+      }
+      case "subteam": {
+        const groupName = match[1];
+        result.push(
+          <span key={key++} style={styles.mention}>
+            @{groupName}
           </span>
         );
         break;

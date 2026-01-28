@@ -296,15 +296,15 @@ app.get("/api/search", (c) => {
       u.display_name,
       u.image_url,
       COALESCE(rc.reaction_count, 0) as reaction_count
-    FROM messages_fts fts
-    INNER JOIN messages m ON m.id = fts.rowid
+    FROM messages_fts
+    INNER JOIN messages m ON m.id = messages_fts.rowid
     LEFT JOIN users u ON m.user_id = u.id
     LEFT JOIN (
       SELECT message_id, COUNT(*) as reaction_count
       FROM reactions
       GROUP BY message_id
     ) rc ON rc.message_id = m.id
-    WHERE fts MATCH ?
+    WHERE messages_fts MATCH ?
     ORDER BY reaction_count DESC, m.date DESC
     LIMIT ? OFFSET ?
   `).all(ftsQuery, limit, offset) as Array<{

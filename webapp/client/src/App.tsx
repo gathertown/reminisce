@@ -518,12 +518,11 @@ const styles: { [key: string]: React.CSSProperties } = {
     display: "flex",
     alignItems: "center",
     gap: "8px",
-    padding: "8px 16px",
+    padding: "8px 16px 0 16px",
     fontSize: "14px",
     fontFamily: '"Inter", sans-serif',
     color: "#666",
     textDecoration: "none",
-    marginBottom: "8px",
   },
   searchIcon: {
     width: "16px",

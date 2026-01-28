@@ -162,3 +162,29 @@ export function buildPrompt(periodLabel: string, startDate: string, endDate: str
     .replace(/{START_DATE}/g, startDate)
     .replace(/{END_DATE}/g, endDate);
 }
+
+export const TITLE_PROMPT_TEMPLATE = `You are writing chapter titles for a retrospective book about Gather, a virtual office startup. Given a summary of what happened during a specific time period, write an evocative chapter title that captures the essence of that period.
+
+## Time Period
+{PERIOD_LABEL}
+
+## Summary
+{SUMMARY}
+
+## Guidelines
+- Write a single chapter title, 3-8 words
+- Reference the most significant event, preferring topics in this order:
+  1. Changes in values or high-level focus
+  2. Strategic or company-wide execution changes
+  3. Product launches and changes in usage
+  4. Technical changes
+  (Unless a lower-ranked item is clearly the dominant story for that month)
+- Take inspiration from the chapter titles of The Hobbit—descriptive, evocative, sometimes whimsical
+- Do NOT include the date/month in the title
+- Output ONLY the chapter title, nothing else`;
+
+export function buildTitlePrompt(periodLabel: string, summary: string): string {
+  return TITLE_PROMPT_TEMPLATE
+    .replace(/{PERIOD_LABEL}/g, periodLabel)
+    .replace(/{SUMMARY}/g, summary);
+}

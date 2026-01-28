@@ -7,6 +7,8 @@ import {
   clearPeriodImages,
   getMessageCountForDateRange,
   getFileCountForDateRange,
+  updatePeriodTitle,
+  getPeriodsWithSummaryNoTitle,
 } from "./db";
 import {
   type PeriodType,
@@ -16,8 +18,8 @@ import {
   getAllMonthsInRange,
   getAllQuartersInRange,
 } from "./periods";
-import { generateSummary as generateSummaryWithClaude } from "./claude";
-import { generateSummary as generateSummaryWithAmp } from "./amp";
+import { generateSummary as generateSummaryWithClaude, generateTitle as generateTitleWithClaude } from "./claude";
+import { generateSummary as generateSummaryWithAmp, generateTitle as generateTitleWithAmp } from "./amp";
 import { importSlackData } from "./import";
 import { fetchAndCacheEmoji } from "./fetch-emoji";
 
@@ -58,6 +60,13 @@ const { values } = parseArgs({
     },
     "fetch-emoji": {
       type: "boolean",
+    },
+    "generate-titles": {
+      type: "boolean",
+    },
+    end: {
+      type: "string",
+      short: "e",
     },
   },
 });
@@ -122,6 +131,18 @@ async function main() {
     return;
   }
 
+  // Generate titles for periods that have summaries but no titles
+  if (values["generate-titles"]) {
+    const provider = (values.provider || "claude") as "claude" | "amp";
+    await generateAllTitles(
+      values.type as PeriodType | undefined,
+      provider,
+      values.start,
+      values.end
+    );
+    return;
+  }
+
   // Generate all periods of a type
   if (values.all && values.type) {
     const provider = (values.provider || "claude") as "claude" | "amp";
@@ -143,6 +164,10 @@ async function main() {
   bun run summarize --type week --start 2020-07-23 --provider amp   Use Amp instead of Claude
   bun run summarize --refresh-images             Refresh images for all periods (no LLM calls)
   bun run summarize --refresh-images --type week Refresh images for weeks only
+  bun run summarize --generate-titles            Generate titles for periods missing them
+  bun run summarize --generate-titles --type month  Generate titles for months only
+  bun run summarize --generate-titles --start 2021-01-01 --end 2021-12-31  Filter by date range
+  bun run summarize --generate-titles --provider amp  Use Amp instead of Claude for titles
 `);
     return;
   }
@@ -341,6 +366,41 @@ async function refreshAllImages(filterType?: PeriodType) {
 
   db.close();
   console.log(`\nDone! Total images: ${totalImages}`);
+}
+
+async function generateAllTitles(
+  filterType?: PeriodType,
+  provider: "claude" | "amp" = "claude",
+  startDate?: string,
+  endDate?: string
+) {
+  const db = getDb();
+  const periods = getPeriodsWithSummaryNoTitle(db, filterType, startDate, endDate);
+
+  if (periods.length === 0) {
+    console.log("No periods found that need titles.");
+    db.close();
+    return;
+  }
+
+  const generateTitle = provider === "amp" ? generateTitleWithAmp : generateTitleWithClaude;
+  console.log(`Generating titles for ${periods.length} periods using ${provider}...\n`);
+
+  for (let i = 0; i < periods.length; i++) {
+    const period = periods[i];
+    console.log(`[${i + 1}/${periods.length}] ${period.label}`);
+
+    try {
+      const title = await generateTitle(period.label, period.summary!);
+      updatePeriodTitle(db, period.id, title);
+      console.log(`  → "${title}"`);
+    } catch (error) {
+      console.error(`  Error:`, error);
+    }
+  }
+
+  db.close();
+  console.log("\nDone!");
 }
 
 main().catch(console.error);

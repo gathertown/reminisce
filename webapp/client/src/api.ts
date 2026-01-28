@@ -5,6 +5,7 @@ export interface Period {
   end_date: string;
   label: string;
   summary: string | null;
+  title: string | null;
   has_summary?: number;
   created_at: string;
 }

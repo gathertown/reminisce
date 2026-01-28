@@ -39,6 +39,11 @@ function splitSummary(summary: string): { overview: string; rest: string } {
   return { overview: summary, rest: "" };
 }
 
+function stripOverviewHeading(text: string): string {
+  // Remove "## Overview" or "## 1. Overview" heading from the start
+  return text.replace(/^#{1,3}\s*(1\.\s*)?(Overview|Executive Summary)\s*\n+/i, "").trim();
+}
+
 export default function App() {
   const urlParams = getUrlParams();
   const [periodType, setPeriodType] = useState<PeriodType>(urlParams.type);
@@ -49,6 +54,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const periodCache = useRef<PeriodCache>(new Map());
+  const mainRef = useRef<HTMLElement>(null);
 
   const loadPeriodById = useCallback(async (id: number) => {
     // Check cache first
@@ -97,6 +103,42 @@ export default function App() {
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
   }, [loadPeriodById]);
+
+  // Keyboard navigation for up/down arrows
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Don't intercept if gallery is open or user is typing
+      if (galleryOpen) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      
+      if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+      
+      const periodsWithSummary = periods.filter((p) => p.has_summary);
+      if (periodsWithSummary.length === 0) return;
+      
+      const currentIndex = selectedPeriod 
+        ? periodsWithSummary.findIndex((p) => p.id === selectedPeriod.id)
+        : -1;
+      
+      let newIndex: number;
+      if (e.key === "ArrowUp") {
+        // Up = go to newer (earlier in list)
+        newIndex = currentIndex <= 0 ? 0 : currentIndex - 1;
+      } else {
+        // Down = go to older (later in list)
+        newIndex = currentIndex < 0 ? 0 : Math.min(currentIndex + 1, periodsWithSummary.length - 1);
+      }
+      
+      const newPeriod = periodsWithSummary[newIndex];
+      if (newPeriod && newPeriod.id !== selectedPeriod?.id) {
+        e.preventDefault();
+        selectPeriod(newPeriod);
+      }
+    };
+    
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [periods, selectedPeriod, galleryOpen]);
 
   async function loadPeriods() {
     setLoading(true);
@@ -150,6 +192,9 @@ export default function App() {
   async function selectPeriod(period: Period) {
     setUrlParams(periodType, period.id);
     
+    // Scroll main pane to top
+    mainRef.current?.scrollTo({ top: 0 });
+    
     // Check cache first
     const cached = periodCache.current.get(period.id);
     if (cached) {
@@ -195,7 +240,6 @@ export default function App() {
 
       <div style={styles.content}>
         <aside style={styles.sidebar}>
-          <h2 style={styles.sidebarTitle}>Timeline</h2>
           {loading && !selectedPeriod && <p style={styles.loading}>Loading...</p>}
           {error && <p style={styles.error}>{error}</p>}
 
@@ -252,19 +296,21 @@ export default function App() {
           </div>
         </aside>
 
-        <main style={styles.main}>
+        <main ref={mainRef} style={styles.main}>
           {selectedPeriod ? (
             <article style={styles.article}>
-              <h2 style={styles.articleTitle}>{selectedPeriod.label}</h2>
-              <p style={styles.dateRange}>
-                {selectedPeriod.start_date} to {selectedPeriod.end_date}
-              </p>
+              <h2 style={selectedPeriod.title ? styles.articleTitleSerif : styles.articleTitle}>
+                {selectedPeriod.title || selectedPeriod.label}
+              </h2>
+              {selectedPeriod.title && (
+                <p style={styles.periodSubtitle}>{selectedPeriod.label}</p>
+              )}
 
               {selectedPeriod.summary && (() => {
                 const { overview } = splitSummary(selectedPeriod.summary);
                 return overview ? (
                   <div className="markdown-content" style={styles.overview}>
-                    <CitedMarkdown content={overview} referencesFrom={selectedPeriod.summary} />
+                    <CitedMarkdown content={stripOverviewHeading(overview)} referencesFrom={selectedPeriod.summary} />
                   </div>
                 ) : null;
               })()}
@@ -331,23 +377,23 @@ const styles: { [key: string]: React.CSSProperties } = {
     overflow: "hidden",
   },
   header: {
-    padding: "24px 32px",
+    padding: "12px 32px",
     borderBottom: "1px solid #e0e0e0",
     background: "#fafafa",
   },
   title: {
-    fontSize: "28px",
-    fontWeight: 700,
-    fontFamily: '"Inter", sans-serif',
-    color: "#1a1a1a",
-    marginBottom: "4px",
-    letterSpacing: "-0.5px",
+    fontSize: "42px",
+    fontWeight: 400,
+    fontFamily: '"Sacramento", cursive',
+    color: "#272DCE",
+    marginBottom: "-4px",
+    lineHeight: 1,
   },
   subtitle: {
     fontSize: "14px",
     color: "#666",
-    marginBottom: "20px",
-    fontStyle: "italic",
+    marginBottom: "0",
+    marginLeft: "4px",
   },
   tabs: {
     display: "flex",
@@ -381,17 +427,8 @@ const styles: { [key: string]: React.CSSProperties } = {
     background: "#fafafa",
     overflowY: "auto",
     overflowX: "hidden",
-    padding: "16px 0",
+    paddingBottom: "16px",
     flexShrink: 0,
-  },
-  sidebarTitle: {
-    fontSize: "11px",
-    fontWeight: 600,
-    fontFamily: '"Inter", sans-serif',
-    color: "#888",
-    textTransform: "uppercase",
-    letterSpacing: "1px",
-    padding: "0 16px 12px",
   },
   yearHeading: {
     fontSize: "13px",
@@ -423,7 +460,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   periodItemActive: {
     background: "#fff",
-    borderLeft: "3px solid #1a1a1a",
+    borderLeft: "3px solid #272DCE",
   },
   periodItemDisabled: {
     color: "#bbb",
@@ -455,8 +492,22 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontWeight: 600,
     fontFamily: '"Inter", sans-serif',
     color: "#1a1a1a",
-    marginBottom: "8px",
+    marginBottom: "4px",
     letterSpacing: "-0.5px",
+  },
+  articleTitleSerif: {
+    fontSize: "32px",
+    fontWeight: 400,
+    fontFamily: '"Georgia", "Times New Roman", serif',
+    fontStyle: "italic",
+    color: "#1a1a1a",
+    marginBottom: "4px",
+  },
+  periodSubtitle: {
+    fontSize: "14px",
+    color: "#666",
+    marginTop: 0,
+    marginBottom: "24px",
   },
   dateRange: {
     fontSize: "14px",

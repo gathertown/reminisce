@@ -97,10 +97,18 @@ export function initDb() {
       end_date TEXT NOT NULL,
       label TEXT NOT NULL,
       summary TEXT,
+      title TEXT,
       created_at TEXT DEFAULT CURRENT_TIMESTAMP,
       UNIQUE(type, start_date)
     )
   `);
+
+  // Migration: add title column if it doesn't exist
+  try {
+    db.exec("ALTER TABLE periods ADD COLUMN title TEXT");
+  } catch {
+    // Column already exists
+  }
 
   db.exec(`
     CREATE TABLE IF NOT EXISTS period_images (
@@ -137,6 +145,7 @@ export interface Period {
   end_date: string;
   label: string;
   summary: string | null;
+  title: string | null;
   created_at: string;
 }
 
@@ -196,6 +205,36 @@ export function insertPeriodImage(
 
 export function clearPeriodImages(db: Database, periodId: number) {
   db.prepare("DELETE FROM period_images WHERE period_id = ?").run(periodId);
+}
+
+export function updatePeriodTitle(db: Database, periodId: number, title: string) {
+  db.prepare("UPDATE periods SET title = ? WHERE id = ?").run(title, periodId);
+}
+
+export function getPeriodsWithSummaryNoTitle(
+  db: Database,
+  type?: string,
+  startDate?: string,
+  endDate?: string
+): Period[] {
+  let query = "SELECT * FROM periods WHERE summary IS NOT NULL AND (title IS NULL OR title = '')";
+  const params: string[] = [];
+  
+  if (type) {
+    query += " AND type = ?";
+    params.push(type);
+  }
+  if (startDate) {
+    query += " AND start_date >= ?";
+    params.push(startDate);
+  }
+  if (endDate) {
+    query += " AND start_date <= ?";
+    params.push(endDate);
+  }
+  
+  query += " ORDER BY start_date";
+  return db.prepare(query).all(...params) as Period[];
 }
 
 export function getMessageCountForDateRange(db: Database, startDate: string, endDate: string): number {

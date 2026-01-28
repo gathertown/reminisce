@@ -2,7 +2,7 @@ import type { PeriodType } from "./periods";
 import { spawn } from "child_process";
 import { appendFile, writeFile, mkdir, unlink } from "fs/promises";
 import path from "path";
-import { buildPrompt } from "./prompt";
+import { buildPrompt, buildTitlePrompt } from "./prompt";
 
 const LOG_DIR = path.join(import.meta.dir, "../../data/logs");
 const CURRENT_LOG = path.join(LOG_DIR, "claude-current.log");
@@ -66,6 +66,53 @@ export async function generateSummary(
 
       if (code !== 0) {
         console.error("\nClaude stderr:", stderr);
+        reject(new Error(`Claude exited with code ${code}`));
+        return;
+      }
+
+      resolve(stdout.trim());
+    });
+
+    proc.on("error", (err) => {
+      reject(err);
+    });
+  });
+}
+
+export async function generateTitle(
+  periodLabel: string,
+  summary: string
+): Promise<string> {
+  const prompt = buildTitlePrompt(periodLabel, summary);
+
+  console.log(`Generating title for ${periodLabel}...`);
+
+  const tempFile = `/tmp/claude-title-${Date.now()}.txt`;
+  await Bun.write(tempFile, prompt);
+
+  return new Promise((resolve, reject) => {
+    const proc = spawn("bash", ["-c", `cat "${tempFile}" | claude -p - --output-format text`], {
+      stdio: ["inherit", "pipe", "pipe"],
+    });
+
+    let stdout = "";
+    let stderr = "";
+
+    proc.stdout.on("data", (data) => {
+      stdout += data.toString();
+    });
+
+    proc.stderr.on("data", (data) => {
+      stderr += data.toString();
+    });
+
+    proc.on("close", async (code) => {
+      try {
+        await unlink(tempFile);
+      } catch {}
+
+      if (code !== 0) {
+        console.error("Claude stderr:", stderr);
         reject(new Error(`Claude exited with code ${code}`));
         return;
       }

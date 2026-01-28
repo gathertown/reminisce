@@ -16,8 +16,8 @@ A Slack archive viewer that generates AI-powered summaries of your team's histor
 # Install summarizer dependencies
 cd summarizer && bun install && cd ..
 
-# Install webapp dependencies  
-cd webapp && bun install && cd ..
+# Install webapp dependencies (server + client)
+cd webapp && bun install && cd client && bun install && cd ../..
 ```
 
 ### 2. Get the database

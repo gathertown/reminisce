@@ -50,8 +50,6 @@ export default function EmojisPage() {
             </a>
           </header>
           <div style={styles.pageContainer}>
-            <h2 style={styles.pageTitle}>Emoji Usage by Person</h2>
-
             {loading && <p style={styles.loading}>Loading...</p>}
 
             {!loading && users.length > 0 && (
@@ -138,13 +136,6 @@ const styles: { [key: string]: React.CSSProperties } = {
     margin: "0 auto",
     paddingLeft: "75px",
     paddingTop: "30px",
-  },
-  pageTitle: {
-    fontSize: "28px",
-    fontWeight: 600,
-    fontFamily: '"Inter", sans-serif',
-    color: "#1a1a1a",
-    marginBottom: "32px",
   },
   loading: {
     color: "#888",

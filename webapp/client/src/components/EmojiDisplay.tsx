@@ -27,8 +27,8 @@ export default function EmojiDisplay({ name, emojiMap, size = 18 }: Props) {
         />
       );
     case "unicode":
-      return <span title={shortcode} style={{ fontSize: `${size - 4}px` }}>{result.char}</span>;
+      return <span title={shortcode} style={{ fontSize: `${size - 4}px`, cursor: "default" }}>{result.char}</span>;
     case "text":
-      return <span title={shortcode} style={{ fontSize: `${size - 4}px` }}>{result.text}</span>;
+      return <span title={shortcode} style={{ fontSize: `${size - 4}px`, cursor: "default" }}>{result.text}</span>;
   }
 }

@@ -71,8 +71,10 @@ export interface TopMessagesResponse {
   users: UsersMap;
 }
 
-export async function fetchTopMessages(periodId: number, limit = 5): Promise<TopMessagesResponse> {
-  const response = await fetch(`${API_BASE}/periods/${periodId}/top-messages?limit=${limit}`);
+export type SortBy = "reactions" | "replies";
+
+export async function fetchTopMessages(periodId: number, limit = 5, sortBy: SortBy = "reactions"): Promise<TopMessagesResponse> {
+  const response = await fetch(`${API_BASE}/periods/${periodId}/top-messages?limit=${limit}&sort_by=${sortBy}`);
   if (!response.ok) throw new Error("Failed to fetch top messages");
   return response.json();
 }
@@ -96,9 +98,9 @@ export interface SearchResponse {
   total: number;
 }
 
-export async function searchMessages(query: string, limit = 50, offset = 0): Promise<SearchResponse> {
+export async function searchMessages(query: string, limit = 50, offset = 0, sortBy: SortBy = "reactions"): Promise<SearchResponse> {
   const response = await fetch(
-    `${API_BASE}/search?q=${encodeURIComponent(query)}&limit=${limit}&offset=${offset}`
+    `${API_BASE}/search?q=${encodeURIComponent(query)}&limit=${limit}&offset=${offset}&sort_by=${sortBy}`
   );
   if (!response.ok) throw new Error("Failed to search messages");
   return response.json();

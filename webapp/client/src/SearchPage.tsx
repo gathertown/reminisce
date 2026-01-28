@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { searchMessages, fetchEmoji, type TopMessage, type EmojiMap, type UsersMap } from "./api";
+import { searchMessages, fetchEmoji, type TopMessage, type EmojiMap, type UsersMap, type SortBy } from "./api";
 import SlackMessage from "./components/SlackMessage";
 import EmojiDisplay from "./components/EmojiDisplay";
 import "./markdown.css";
@@ -21,6 +21,7 @@ export default function SearchPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [total, setTotal] = useState(0);
   const [titleText, setTitleText] = useState("Reminisce");
+  const [sortBy, setSortBy] = useState<SortBy>("reactions");
   const mainRef = useRef<HTMLElement>(null);
 
   // Load emoji on mount
@@ -28,7 +29,7 @@ export default function SearchPage() {
     fetchEmoji().then(setEmojiMap);
   }, []);
 
-  const handleSearch = useCallback(async (searchQuery: string) => {
+  const handleSearch = useCallback(async (searchQuery: string, sort: SortBy = sortBy) => {
     if (!searchQuery.trim()) {
       setMessages([]);
       setTotal(0);
@@ -39,7 +40,7 @@ export default function SearchPage() {
     setLoading(true);
     setSearchedQuery(searchQuery);
     try {
-      const response = await searchMessages(searchQuery, PAGE_SIZE, 0);
+      const response = await searchMessages(searchQuery, PAGE_SIZE, 0, sort);
       setMessages(response.messages);
       setUsers(response.users);
       setTotal(response.total);
@@ -49,14 +50,14 @@ export default function SearchPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [sortBy]);
 
   const loadMore = useCallback(async () => {
     if (loadingMore || !searchedQuery || messages.length >= total) return;
 
     setLoadingMore(true);
     try {
-      const response = await searchMessages(searchedQuery, PAGE_SIZE, messages.length);
+      const response = await searchMessages(searchedQuery, PAGE_SIZE, messages.length, sortBy);
       setMessages((prev) => [...prev, ...response.messages]);
       // Merge new users into existing users map
       setUsers((prev) => ({ ...prev, ...response.users }));
@@ -65,7 +66,14 @@ export default function SearchPage() {
     } finally {
       setLoadingMore(false);
     }
-  }, [loadingMore, searchedQuery, messages.length, total]);
+  }, [loadingMore, searchedQuery, messages.length, total, sortBy]);
+
+  const handleSortChange = (newSort: SortBy) => {
+    setSortBy(newSort);
+    if (searchedQuery) {
+      handleSearch(searchedQuery, newSort);
+    }
+  };
 
   // Animate title on scroll and infinite scroll detection (combined for efficiency)
   useEffect(() => {
@@ -135,9 +143,26 @@ export default function SearchPage() {
 
             {!loading && messages.length > 0 && (
               <div style={styles.results}>
-                <p style={styles.resultCount}>
-                  {total} result{total !== 1 ? "s" : ""} found
-                </p>
+                <div style={styles.resultsHeader}>
+                  <p style={styles.resultCount}>
+                    {total} result{total !== 1 ? "s" : ""} found
+                  </p>
+                  <div style={styles.sortToggle}>
+                    <span style={styles.sortLabel}>Sort by:</span>
+                    <button
+                      style={sortBy === "reactions" ? styles.sortButtonActive : styles.sortButton}
+                      onClick={() => handleSortChange("reactions")}
+                    >
+                      Reactions
+                    </button>
+                    <button
+                      style={sortBy === "replies" ? styles.sortButtonActive : styles.sortButton}
+                      onClick={() => handleSortChange("replies")}
+                    >
+                      Replies
+                    </button>
+                  </div>
+                </div>
                 <div style={styles.messageList}>
                   {messages.map((msg) => (
                     <div
@@ -288,10 +313,45 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontStyle: "italic",
   },
   results: {},
+  resultsHeader: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: "16px",
+  },
   resultCount: {
     fontSize: "14px",
     color: "#666",
-    marginBottom: "16px",
+    margin: 0,
+  },
+  sortToggle: {
+    display: "flex",
+    alignItems: "center",
+    gap: "6px",
+  },
+  sortLabel: {
+    fontSize: "12px",
+    color: "#888",
+  },
+  sortButton: {
+    padding: "4px 10px",
+    fontSize: "12px",
+    fontFamily: '"Inter", sans-serif',
+    background: "#fff",
+    color: "#666",
+    border: "1px solid #ddd",
+    borderRadius: "4px",
+    cursor: "pointer",
+  },
+  sortButtonActive: {
+    padding: "4px 10px",
+    fontSize: "12px",
+    fontFamily: '"Inter", sans-serif',
+    background: "#272DCE",
+    color: "#fff",
+    border: "1px solid #272DCE",
+    borderRadius: "4px",
+    cursor: "pointer",
   },
   noResults: {
     color: "#888",

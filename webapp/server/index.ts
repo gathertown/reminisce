@@ -151,6 +151,7 @@ async function proxySlackFile(c: any, url: string) {
 app.get("/api/periods/:id/top-messages", (c) => {
   const id = parseInt(c.req.param("id"));
   const limit = parseInt(c.req.query("limit") || "5");
+  const sortBy = c.req.query("sort_by") || "reactions"; // "reactions" or "replies"
   const db = getDb();
 
   // Get the period's date range
@@ -163,7 +164,11 @@ app.get("/api/periods/:id/top-messages", (c) => {
     return c.json({ error: "Period not found" }, 404);
   }
 
-  // Get top messages by total reaction count + reply count
+  const orderBy = sortBy === "replies"
+    ? "m.reply_count DESC, COUNT(r.id) DESC"
+    : "COUNT(r.id) DESC, m.reply_count DESC";
+
+  // Get top messages by reaction count or reply count
   const messages = db.prepare(`
     SELECT
       m.id,
@@ -179,10 +184,12 @@ app.get("/api/periods/:id/top-messages", (c) => {
       COUNT(r.id) as reaction_count
     FROM messages m
     LEFT JOIN users u ON m.user_id = u.id
-    JOIN reactions r ON r.message_id = m.id
+    LEFT JOIN reactions r ON r.message_id = m.id
     WHERE m.date >= ? AND m.date <= ?
+      AND (COUNT(r.id) > 0 OR m.reply_count > 0)
     GROUP BY m.id
-    ORDER BY (COUNT(r.id) + m.reply_count) DESC
+    HAVING COUNT(r.id) > 0 OR m.reply_count > 0
+    ORDER BY ${orderBy}
     LIMIT ?
   `).all(period.start_date, period.end_date, limit) as Array<{
     id: number;
@@ -253,11 +260,12 @@ app.get("/api/emoji", (c) => {
   return c.json(emojiMap);
 });
 
-// Search messages with full-text search, sorted by reaction count
+// Search messages with full-text search
 app.get("/api/search", (c) => {
   const query = c.req.query("q") || "";
   const limit = parseInt(c.req.query("limit") || "50");
   const offset = parseInt(c.req.query("offset") || "0");
+  const sortBy = c.req.query("sort_by") || "reactions"; // "reactions" or "replies"
 
   if (!query.trim()) {
     return c.json({ messages: [], users: {}, total: 0 });
@@ -284,6 +292,10 @@ app.get("/api/search", (c) => {
   }
   const ftsQuery = tokens.join(' ');
 
+  const orderBy = sortBy === "replies"
+    ? "m.reply_count DESC, COALESCE(rc.reaction_count, 0) DESC"
+    : "COALESCE(rc.reaction_count, 0) DESC, m.reply_count DESC";
+
   try {
     // Get total count using FTS5
     const countResult = db.prepare(`
@@ -292,7 +304,7 @@ app.get("/api/search", (c) => {
       WHERE messages_fts MATCH ?
     `).get(ftsQuery) as { total: number };
 
-    // Get messages with reaction counts, sorted by reactions + replies using FTS5
+    // Get messages with reaction counts, sorted by reactions or replies
     const messages = db.prepare(`
     SELECT
       m.id,
@@ -315,7 +327,7 @@ app.get("/api/search", (c) => {
       GROUP BY message_id
     ) rc ON rc.message_id = m.id
     WHERE messages_fts MATCH ?
-    ORDER BY (COALESCE(rc.reaction_count, 0) + m.reply_count) DESC, m.date DESC
+    ORDER BY ${orderBy}, m.date DESC
     LIMIT ? OFFSET ?
   `).all(ftsQuery, limit, offset) as Array<{
     id: number;

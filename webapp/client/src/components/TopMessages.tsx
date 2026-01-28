@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { fetchTopMessages, fetchEmoji, type TopMessage, type EmojiMap, type UsersMap } from "../api";
+import { fetchTopMessages, fetchEmoji, type TopMessage, type EmojiMap, type UsersMap, type SortBy } from "../api";
 import SlackMessage from "./SlackMessage";
 import EmojiDisplay from "./EmojiDisplay";
 
@@ -18,11 +18,12 @@ export default function TopMessages({ periodId }: Props) {
   const [users, setUsers] = useState<UsersMap>({});
   const [emojiMap, setEmojiMap] = useState<EmojiMap>({});
   const [loading, setLoading] = useState(true);
+  const [sortBy, setSortBy] = useState<SortBy>("reactions");
 
   useEffect(() => {
     setLoading(true);
     Promise.all([
-      fetchTopMessages(periodId, 5),
+      fetchTopMessages(periodId, 5, sortBy),
       fetchEmoji(),
     ])
       .then(([response, emoji]) => {
@@ -32,7 +33,7 @@ export default function TopMessages({ periodId }: Props) {
       })
       .catch(() => setMessages([]))
       .finally(() => setLoading(false));
-  }, [periodId]);
+  }, [periodId, sortBy]);
 
   const handleMessageClick = useCallback((e: React.MouseEvent, msg: TopMessage) => {
     // Don't navigate to Slack if clicking on a link inside the message
@@ -53,7 +54,23 @@ export default function TopMessages({ periodId }: Props) {
 
   return (
     <div style={styles.container}>
-      <h3 style={styles.title}>Top Messages</h3>
+      <div style={styles.header}>
+        <h3 style={styles.title}>Top Messages</h3>
+        <div style={styles.sortToggle}>
+          <button
+            style={sortBy === "reactions" ? styles.sortButtonActive : styles.sortButton}
+            onClick={() => setSortBy("reactions")}
+          >
+            Reactions
+          </button>
+          <button
+            style={sortBy === "replies" ? styles.sortButtonActive : styles.sortButton}
+            onClick={() => setSortBy("replies")}
+          >
+            Replies
+          </button>
+        </div>
+      </div>
       <div style={styles.messageList}>
         {messages.map((msg) => (
           <div
@@ -117,14 +134,44 @@ const styles: { [key: string]: React.CSSProperties } = {
     borderRadius: "8px",
     border: "1px solid #e0e0e0",
   },
+  header: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: "16px",
+  },
   title: {
     fontSize: "14px",
     fontWeight: 600,
     fontFamily: '"Inter", sans-serif',
     color: "#333",
-    marginBottom: "16px",
+    margin: 0,
     textTransform: "uppercase",
     letterSpacing: "0.5px",
+  },
+  sortToggle: {
+    display: "flex",
+    gap: "4px",
+  },
+  sortButton: {
+    padding: "4px 10px",
+    fontSize: "12px",
+    fontFamily: '"Inter", sans-serif',
+    background: "#fff",
+    color: "#666",
+    border: "1px solid #ddd",
+    borderRadius: "4px",
+    cursor: "pointer",
+  },
+  sortButtonActive: {
+    padding: "4px 10px",
+    fontSize: "12px",
+    fontFamily: '"Inter", sans-serif',
+    background: "#272DCE",
+    color: "#fff",
+    border: "1px solid #272DCE",
+    borderRadius: "4px",
+    cursor: "pointer",
   },
   loading: {
     padding: "24px",

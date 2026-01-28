@@ -22,12 +22,7 @@ cd webapp && bun install && cd ..
 
 ### 2. Get the database
 
-**Option A: Bootstrap from production** (if you have k8s access)
-
-```bash
-kubectl get pods -n reminisce
-kubectl cp reminisce/<pod-name>:/app/data/reminisce.db data/reminisce.db
-```
+**Option A: Bootstrap from production** (if you have k8s access, see [deploy/README.md](deploy/README.md))
 
 **Option B: Import from Slack export**
 
@@ -68,16 +63,6 @@ bun run summarize --type month --start 2021-03-01 --provider amp
 # Generate chapter titles for periods
 bun run summarize --generate-titles
 bun run summarize --generate-titles --type month --start 2021-01-01 --end 2021-12-31
-```
-
-## Project Structure
-
-```
-├── summarizer/     # CLI for importing data and generating summaries
-├── webapp/         # Web interface (Vite + React)
-├── data/           # SQLite database (not committed)
-├── deploy/         # Kubernetes deployment configs
-└── AGENTS.md       # Instructions for AI coding assistants
 ```
 
 ## Deployment

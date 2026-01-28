@@ -38,6 +38,20 @@ kubectl get pods -n reminisce
 kubectl cp data/reminisce.db reminisce/<pod-name>:/app/data/reminisce.db
 ```
 
+## Bootstrap Local Data from Production
+
+To copy the database from a running pod to your local machine for development:
+
+```bash
+# Find the pod name
+kubectl get pods -n reminisce
+
+# Copy the database from the pod to your local data directory
+kubectl cp reminisce/<pod-name>:/app/data/reminisce.db data/reminisce.db
+```
+
+This gives you a copy of all imported Slack data and generated summaries without needing to re-import from scratch.
+
 ## Deploy
 
 ```bash

@@ -23,19 +23,9 @@ If database changes are needed:
 - `data/reminisce.db` - SQLite database with all Slack data
 - `slack_export/` - Extracted Slack export (can be deleted after import)
 - `input_data/` - Source zip files
+- `deploy/` - Kubernetes deployment configs
 
-## Common Commands
-
-```bash
-# Summarizer (run from summarizer/)
-bun run summarize --init-db          # Initialize database schema
-bun run summarize --import           # Import Slack data
-bun run summarize --list-periods     # List available periods
-bun run summarize --type month --start 2020-07-01  # Generate a summary
-
-# Webapp (run from webapp/)
-bun run dev                          # Start dev server
-```
+See [README.md](README.md) for setup and common commands.
 
 ## Database Schema
 
@@ -45,5 +35,5 @@ Key tables:
 - `users` - User profiles
 - `files` - File attachments
 - `reactions` - Emoji reactions per message
-- `periods` - Generated summaries
+- `periods` - Generated summaries with optional title
 - `period_images` - Images associated with periods

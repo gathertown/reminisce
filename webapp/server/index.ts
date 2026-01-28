@@ -186,7 +186,6 @@ app.get("/api/periods/:id/top-messages", (c) => {
     LEFT JOIN users u ON m.user_id = u.id
     LEFT JOIN reactions r ON r.message_id = m.id
     WHERE m.date >= ? AND m.date <= ?
-      AND (COUNT(r.id) > 0 OR m.reply_count > 0)
     GROUP BY m.id
     HAVING COUNT(r.id) > 0 OR m.reply_count > 0
     ORDER BY ${orderBy}

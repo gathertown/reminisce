@@ -265,6 +265,8 @@ app.get("/api/search", (c) => {
   const limit = parseInt(c.req.query("limit") || "50");
   const offset = parseInt(c.req.query("offset") || "0");
   const sortBy = c.req.query("sort_by") || "reactions"; // "reactions" or "replies"
+  const fromDate = c.req.query("from_date") || "";
+  const toDate = c.req.query("to_date") || "";
 
   if (!query.trim()) {
     return c.json({ messages: [], users: {}, total: 0 });
@@ -295,13 +297,27 @@ app.get("/api/search", (c) => {
     ? "m.reply_count DESC, COALESCE(rc.reaction_count, 0) DESC"
     : "COALESCE(rc.reaction_count, 0) DESC, m.reply_count DESC";
 
+  // Build date filter conditions
+  const dateConditions: string[] = [];
+  const dateParams: string[] = [];
+  if (fromDate) {
+    dateConditions.push("m.date >= ?");
+    dateParams.push(fromDate);
+  }
+  if (toDate) {
+    dateConditions.push("m.date <= ?");
+    dateParams.push(toDate);
+  }
+  const dateFilter = dateConditions.length > 0 ? " AND " + dateConditions.join(" AND ") : "";
+
   try {
     // Get total count using FTS5
     const countResult = db.prepare(`
       SELECT COUNT(*) as total
       FROM messages_fts
-      WHERE messages_fts MATCH ?
-    `).get(ftsQuery) as { total: number };
+      INNER JOIN messages m ON m.id = messages_fts.rowid
+      WHERE messages_fts MATCH ?${dateFilter}
+    `).get(ftsQuery, ...dateParams) as { total: number };
 
     // Get messages with reaction counts, sorted by reactions or replies
     const messages = db.prepare(`
@@ -325,10 +341,10 @@ app.get("/api/search", (c) => {
       FROM reactions
       GROUP BY message_id
     ) rc ON rc.message_id = m.id
-    WHERE messages_fts MATCH ?
+    WHERE messages_fts MATCH ?${dateFilter}
     ORDER BY ${orderBy}, m.date DESC
     LIMIT ? OFFSET ?
-  `).all(ftsQuery, limit, offset) as Array<{
+  `).all(ftsQuery, ...dateParams, limit, offset) as Array<{
     id: number;
     text: string;
     ts: string;

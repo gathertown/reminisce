@@ -22,6 +22,8 @@ export default function SearchPage() {
   const [total, setTotal] = useState(0);
   const [titleText, setTitleText] = useState("Reminisce");
   const [sortBy, setSortBy] = useState<SortBy>("reactions");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const mainRef = useRef<HTMLElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout>>();
 
@@ -30,22 +32,27 @@ export default function SearchPage() {
     fetchEmoji().then(setEmojiMap);
   }, []);
 
-  // Debounced search on query change
+  // Debounced search on query or filter change
   useEffect(() => {
     if (debounceRef.current) {
       clearTimeout(debounceRef.current);
     }
     debounceRef.current = setTimeout(() => {
-      handleSearch(query);
+      handleSearch(query, sortBy, fromDate, toDate);
     }, 300);
     return () => {
       if (debounceRef.current) {
         clearTimeout(debounceRef.current);
       }
     };
-  }, [query]);
+  }, [query, fromDate, toDate]);
 
-  const handleSearch = useCallback(async (searchQuery: string, sort: SortBy = sortBy) => {
+  const handleSearch = useCallback(async (
+    searchQuery: string,
+    sort: SortBy = sortBy,
+    from: string = fromDate,
+    to: string = toDate
+  ) => {
     if (!searchQuery.trim()) {
       setMessages([]);
       setTotal(0);
@@ -56,7 +63,13 @@ export default function SearchPage() {
     setLoading(true);
     setSearchedQuery(searchQuery);
     try {
-      const response = await searchMessages(searchQuery, PAGE_SIZE, 0, sort);
+      const response = await searchMessages(searchQuery, {
+        limit: PAGE_SIZE,
+        offset: 0,
+        sortBy: sort,
+        fromDate: from || undefined,
+        toDate: to || undefined,
+      });
       setMessages(response.messages);
       setUsers(response.users);
       setTotal(response.total);
@@ -66,14 +79,20 @@ export default function SearchPage() {
     } finally {
       setLoading(false);
     }
-  }, [sortBy]);
+  }, [sortBy, fromDate, toDate]);
 
   const loadMore = useCallback(async () => {
     if (loadingMore || !searchedQuery || messages.length >= total) return;
 
     setLoadingMore(true);
     try {
-      const response = await searchMessages(searchedQuery, PAGE_SIZE, messages.length, sortBy);
+      const response = await searchMessages(searchedQuery, {
+        limit: PAGE_SIZE,
+        offset: messages.length,
+        sortBy,
+        fromDate: fromDate || undefined,
+        toDate: toDate || undefined,
+      });
       setMessages((prev) => [...prev, ...response.messages]);
       // Merge new users into existing users map
       setUsers((prev) => ({ ...prev, ...response.users }));
@@ -82,12 +101,12 @@ export default function SearchPage() {
     } finally {
       setLoadingMore(false);
     }
-  }, [loadingMore, searchedQuery, messages.length, total, sortBy]);
+  }, [loadingMore, searchedQuery, messages.length, total, sortBy, fromDate, toDate]);
 
   const handleSortChange = (newSort: SortBy) => {
     setSortBy(newSort);
     if (searchedQuery) {
-      handleSearch(searchedQuery, newSort);
+      handleSearch(searchedQuery, newSort, fromDate, toDate);
     }
   };
 
@@ -154,10 +173,36 @@ export default function SearchPage() {
                 style={styles.searchInput}
                 autoFocus
               />
-              <button type="submit" style={styles.searchButton}>
-                Search
-              </button>
             </form>
+            <div style={styles.dateFilters}>
+              <label style={styles.dateLabel}>
+                From
+                <input
+                  type="date"
+                  value={fromDate}
+                  onChange={(e) => setFromDate(e.target.value)}
+                  style={styles.dateInput}
+                />
+              </label>
+              <label style={styles.dateLabel}>
+                To
+                <input
+                  type="date"
+                  value={toDate}
+                  onChange={(e) => setToDate(e.target.value)}
+                  style={styles.dateInput}
+                />
+              </label>
+              {(fromDate || toDate) && (
+                <button
+                  type="button"
+                  onClick={() => { setFromDate(""); setToDate(""); }}
+                  style={styles.clearDates}
+                >
+                  Clear
+                </button>
+              )}
+            </div>
 
             {loading && <p style={styles.loading}>Searching...</p>}
 
@@ -306,7 +351,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   searchForm: {
     display: "flex",
     gap: "12px",
-    marginBottom: "24px",
+    marginBottom: "12px",
   },
   searchInput: {
     flex: 1,
@@ -317,15 +362,35 @@ const styles: { [key: string]: React.CSSProperties } = {
     outline: "none",
     fontFamily: '"Inter", sans-serif',
   },
-  searchButton: {
-    padding: "12px 24px",
-    fontSize: "16px",
-    fontWeight: 500,
+  dateFilters: {
+    display: "flex",
+    alignItems: "center",
+    gap: "16px",
+    marginBottom: "24px",
+  },
+  dateLabel: {
+    display: "flex",
+    alignItems: "center",
+    gap: "8px",
+    fontSize: "13px",
+    color: "#666",
     fontFamily: '"Inter", sans-serif',
-    background: "#272DCE",
-    color: "#fff",
-    border: "none",
-    borderRadius: "6px",
+  },
+  dateInput: {
+    padding: "6px 10px",
+    fontSize: "13px",
+    border: "1px solid #e0e0e0",
+    borderRadius: "4px",
+    fontFamily: '"Inter", sans-serif',
+  },
+  clearDates: {
+    padding: "6px 12px",
+    fontSize: "13px",
+    fontFamily: '"Inter", sans-serif',
+    background: "transparent",
+    color: "#666",
+    border: "1px solid #ddd",
+    borderRadius: "4px",
     cursor: "pointer",
   },
   loading: {

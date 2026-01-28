@@ -98,10 +98,26 @@ export interface SearchResponse {
   total: number;
 }
 
-export async function searchMessages(query: string, limit = 50, offset = 0, sortBy: SortBy = "reactions"): Promise<SearchResponse> {
-  const response = await fetch(
-    `${API_BASE}/search?q=${encodeURIComponent(query)}&limit=${limit}&offset=${offset}&sort_by=${sortBy}`
-  );
+export interface SearchOptions {
+  limit?: number;
+  offset?: number;
+  sortBy?: SortBy;
+  fromDate?: string;
+  toDate?: string;
+}
+
+export async function searchMessages(query: string, options: SearchOptions = {}): Promise<SearchResponse> {
+  const { limit = 50, offset = 0, sortBy = "reactions", fromDate, toDate } = options;
+  const params = new URLSearchParams({
+    q: query,
+    limit: limit.toString(),
+    offset: offset.toString(),
+    sort_by: sortBy,
+  });
+  if (fromDate) params.set("from_date", fromDate);
+  if (toDate) params.set("to_date", toDate);
+
+  const response = await fetch(`${API_BASE}/search?${params}`);
   if (!response.ok) throw new Error("Failed to search messages");
   return response.json();
 }

@@ -4,7 +4,6 @@ import {
   initDb,
   insertPeriod,
   insertPeriodImage,
-  clearPeriodImages,
   getMessageCountForDateRange,
   getFileCountForDateRange,
   updatePeriodTitle,
@@ -232,8 +231,11 @@ async function summarizePeriod(
     summary,
   });
 
-  // Get files for this period and store as period images
-  clearPeriodImages(db2, periodId);
+  // Get files for this period and store as period images (preserving existing)
+  const existingFileIds = new Set(
+    (db2.prepare("SELECT file_id FROM period_images WHERE period_id = ?").all(periodId) as { file_id: string }[])
+      .map((r) => r.file_id)
+  );
 
   const files = db2.prepare(`
     SELECT f.id, f.url_private, f.name, f.filetype, c.name as channel, f.message_ts
@@ -252,8 +254,12 @@ async function summarizePeriod(
   }>;
 
   for (const file of files) {
+    if (existingFileIds.has(file.id)) {
+      continue; // Preserve existing image with caption
+    }
     insertPeriodImage(db2, {
       period_id: periodId,
+      file_id: file.id,
       slack_url: file.url_private || "",
       filename: file.name,
       filetype: file.filetype,
@@ -330,8 +336,11 @@ async function refreshAllImages(filterType?: PeriodType) {
   let totalImages = 0;
 
   for (const period of periods) {
-    // Clear existing images for this period
-    clearPeriodImages(db, period.id);
+    // Get existing file IDs to preserve curated selections and captions
+    const existingFileIds = new Set(
+      (db.prepare("SELECT file_id FROM period_images WHERE period_id = ?").all(period.id) as { file_id: string }[])
+        .map((r) => r.file_id)
+    );
 
     // Get files for this period
     const files = db.prepare(`
@@ -349,19 +358,25 @@ async function refreshAllImages(filterType?: PeriodType) {
       message_ts: string;
     }>;
 
+    let addedCount = 0;
     for (const file of files) {
+      if (existingFileIds.has(file.id)) {
+        continue; // Preserve existing image
+      }
       insertPeriodImage(db, {
         period_id: period.id,
+        file_id: file.id,
         slack_url: file.url_private || "",
         filename: file.name,
         filetype: file.filetype,
         channel: file.channel,
         message_ts: file.message_ts,
       });
+      addedCount++;
     }
 
-    totalImages += files.length;
-    console.log(`${period.label}: ${files.length} images`);
+    totalImages += addedCount;
+    console.log(`${period.label}: +${addedCount} new (${existingFileIds.size} existing)`);
   }
 
   db.close();

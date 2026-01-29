@@ -18,6 +18,7 @@ export interface ImageRecord {
   filetype: string | null;
   channel: string | null;
   message_ts: string | null;
+  caption: string | null;
   reaction_count?: number;
   reactions?: Array<{ emoji: string; count: number }>;
 }

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { fetchPeriods, fetchPeriod, getImageProxyUrl } from "./api";
-import type { Period, PeriodWithImages } from "./api";
+import { fetchPeriods, fetchPeriod, getImageProxyUrl, fetchTopMessages } from "./api";
+import type { Period, PeriodWithImages, ImageRecord } from "./api";
 import ImageGalleryModal from "./components/ImageGalleryModal";
 import TopMessages from "./components/TopMessages";
 import CitedMarkdown from "./components/CitedMarkdown";
@@ -44,15 +44,218 @@ function stripOverviewHeading(text: string): string {
   return text.replace(/^#{1,3}\s*(1\.\s*)?(Overview|Executive Summary)\s*\n+/i, "").trim();
 }
 
+function hashString(str: string): number {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    const char = str.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash = hash & hash;
+  }
+  return Math.abs(hash);
+}
+
+function selectLayout(title: string): 2 | 3 {
+  // Layout1 (two-pane left image) is commented out for now
+  return ((hashString(title) % 2) + 2) as 2 | 3;
+}
+
+function getPrioritizedImages(images: ImageRecord[]): ImageRecord[] {
+  const captioned = images.filter(img => img.caption);
+  const uncaptioned = images
+    .filter(img => !img.caption)
+    .sort((a, b) => (b.reaction_count || 0) - (a.reaction_count || 0));
+  return [...captioned, ...uncaptioned];
+}
+
+interface LayoutProps {
+  period: PeriodWithImages;
+  overview: string;
+  images: ImageRecord[];
+  onImageClick: (imageId: number) => void;
+  periodId: number;
+}
+
+function FeaturedImage({ img, style, containerStyle, onClick }: { img: ImageRecord; style?: React.CSSProperties; containerStyle?: React.CSSProperties; onClick?: () => void }) {
+  return (
+    <div onClick={onClick} style={{ cursor: onClick ? "pointer" : undefined, ...containerStyle }}>
+      <img
+        src={getImageProxyUrl(img.slack_url)}
+        alt={img.caption || img.filename || "Image"}
+        style={{ ...styles.featuredImage, ...style }}
+        loading="lazy"
+        onError={(e) => {
+          (e.target as HTMLImageElement).style.display = "none";
+        }}
+      />
+      {img.caption && <p style={styles.imageCaption}>{img.caption}</p>}
+    </div>
+  );
+}
+
+function ImageStrip({ images, onImageClick }: { images: ImageRecord[]; onImageClick: (imageId: number) => void }) {
+  if (images.length === 0) return null;
+  return (
+    <div style={styles.imageStrip}>
+      {images.slice(0, 4).map((img) => (
+        <div key={img.id} onClick={() => onImageClick(img.id)} style={{ cursor: "pointer" }}>
+          <img
+            src={getImageProxyUrl(img.slack_url)}
+            alt={img.caption || img.filename || "Image"}
+            style={styles.stripImage}
+            loading="lazy"
+            onError={(e) => {
+              (e.target as HTMLImageElement).style.display = "none";
+            }}
+          />
+          {img.caption && <p style={styles.stripCaption}>{img.caption}</p>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Layout1({ period, overview, images, onImageClick, periodId }: LayoutProps) {
+  const featuredImage = images[0];
+  const stripImages = images.slice(1, 5);
+
+  return (
+    <>
+      <div style={styles.twoColumnHeader}>
+        <div style={styles.fillPane}>
+          <h2 style={period.title ? styles.articleTitleSerif : styles.articleTitle}>
+            {period.title || period.label}
+          </h2>
+          {featuredImage && (
+            <FeaturedImage
+              img={featuredImage}
+              onClick={() => onImageClick(featuredImage.id)}
+              containerStyle={{ flex: 1 }}
+              style={{ height: "90%", width: "100%", aspectRatio: "unset", maxHeight: "70vh" }}
+            />
+          )}
+        </div>
+        <div style={styles.centeredPane}>
+          {overview && (
+            <div className="markdown-content">
+              <CitedMarkdown content={stripOverviewHeading(overview)} referencesFrom={period.summary || ""} />
+            </div>
+          )}
+        </div>
+      </div>
+      <TopMessages periodId={periodId} fullWidth />
+      <ImageStrip images={stripImages} onImageClick={onImageClick} />
+    </>
+  );
+}
+
+function formatPeriodDate(label: string): string {
+  // label is like "2021-03" or "March 2021"
+  const match = label.match(/^(\d{4})-(\d{2})$/);
+  if (match) {
+    const date = new Date(parseInt(match[1]), parseInt(match[2]) - 1);
+    return date.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  }
+  return label;
+}
+
+function Layout2({ period, overview, images, onImageClick, periodId }: LayoutProps) {
+  const featuredImage = images[0];
+  const stripImages = images.slice(1, 5);
+  const [featuredUsers, setFeaturedUsers] = useState<string[]>([]);
+
+  useEffect(() => {
+    fetchTopMessages(periodId, 10).then((response) => {
+      const uniqueUsers = [...new Set(
+        response.messages
+          .map((msg) => msg.display_name || msg.real_name)
+          .filter((name): name is string => !!name)
+      )].slice(0, 3);
+      setFeaturedUsers(uniqueUsers);
+    }).catch(() => {});
+  }, [periodId]);
+
+  return (
+    <>
+      <div style={styles.twoColumnHeader}>
+        <div style={styles.centeredPane}>
+          <div>
+            <h2 style={{ ...(period.title ? styles.articleTitleSerif : styles.articleTitle), fontSize: "48px", lineHeight: "56px" }}>
+              {period.title || period.label}
+            </h2>
+            <p style={styles.periodDate}>{formatPeriodDate(period.label)}</p>
+            <p style={styles.featuredUsers}>
+              {featuredUsers.length > 0 ? `Featuring ${featuredUsers.join(", ")} and more` : "Featuring..."}
+            </p>
+          </div>
+        </div>
+        <div style={styles.fillPane}>
+          {featuredImage && (
+            <FeaturedImage
+              img={featuredImage}
+              onClick={() => onImageClick(featuredImage.id)}
+              containerStyle={{ height: "100%" }}
+              style={{ height: "90%", width: "100%", aspectRatio: "unset", maxHeight: "70vh" }}
+            />
+          )}
+        </div>
+      </div>
+      {overview && (
+        <div style={styles.singleColumn}>
+          <div className="markdown-content" style={styles.overview}>
+            <CitedMarkdown content={stripOverviewHeading(overview)} referencesFrom={period.summary || ""} />
+          </div>
+        </div>
+      )}
+      <TopMessages periodId={periodId} fullWidth />
+      <ImageStrip images={stripImages} onImageClick={onImageClick} />
+    </>
+  );
+}
+
+function Layout3({ period, overview, images, onImageClick, periodId }: LayoutProps) {
+  const heroImage = images[0];
+  const stripImages = images.slice(1, 5);
+
+  return (
+    <>
+      <h2 style={{ ...styles.articleTitle, ...(period.title ? styles.articleTitleSerif : {}), textAlign: "center" as const, paddingLeft: "75px" }}>
+        {period.title || period.label}
+      </h2>
+      {heroImage && (
+        <div onClick={() => onImageClick(heroImage.id)} style={{ cursor: "pointer", paddingLeft: "75px" }}>
+          <img
+            src={getImageProxyUrl(heroImage.slack_url)}
+            alt={heroImage.caption || heroImage.filename || "Image"}
+            style={styles.heroImage}
+            loading="lazy"
+            onError={(e) => {
+              (e.target as HTMLImageElement).style.display = "none";
+            }}
+          />
+          {heroImage.caption && <p style={{ ...styles.imageCaption, textAlign: "center" as const, marginBottom: "32px" }}>{heroImage.caption}</p>}
+        </div>
+      )}
+      <div style={styles.singleColumn}>
+        {overview && (
+          <div className="markdown-content" style={styles.overview}>
+            <CitedMarkdown content={stripOverviewHeading(overview)} referencesFrom={period.summary || ""} />
+          </div>
+        )}
+      </div>
+      <TopMessages periodId={periodId} fullWidth />
+      <ImageStrip images={stripImages} onImageClick={onImageClick} />
+    </>
+  );
+}
+
 export default function App() {
   const urlParams = getUrlParams();
   const [periodType, setPeriodType] = useState<PeriodType>(urlParams.type);
   const [periods, setPeriods] = useState<Period[]>([]);
   const [selectedPeriod, setSelectedPeriod] = useState<PeriodWithImages | null>(null);
-  const [pendingPeriodId, setPendingPeriodId] = useState<number | null>(urlParams.id);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [galleryImageId, setGalleryImageId] = useState<number | null>(null);
   const [titleText, setTitleText] = useState("Reminisce");
   const [scrollProgress, setScrollProgress] = useState(0);
   const [thumbPosition, setThumbPosition] = useState({ top: 100, height: 28 });
@@ -60,6 +263,14 @@ export default function App() {
   const mainRef = useRef<HTMLElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   const periodRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
+  const [isNarrowScreen, setIsNarrowScreen] = useState(window.innerWidth < 900);
+
+  // Track window width for responsive layout
+  useEffect(() => {
+    const handleResize = () => setIsNarrowScreen(window.innerWidth < 900);
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
 
   // Animate title on scroll and track scroll progress
   useEffect(() => {
@@ -154,21 +365,24 @@ export default function App() {
 
   useEffect(() => {
     if (periods.length > 0) {
-      if (pendingPeriodId) {
-        const period = periods.find((p) => p.id === pendingPeriodId);
-        if (period?.has_summary) {
-          loadPeriodById(pendingPeriodId);
+      // Always check URL for the period to load
+      const urlParams = getUrlParams();
+      const urlPeriodId = urlParams.id;
+
+      if (urlPeriodId) {
+        const period = periods.find((p) => p.id === urlPeriodId);
+        if (period?.has_summary && selectedPeriod?.id !== urlPeriodId) {
+          loadPeriodById(urlPeriodId);
         }
-        setPendingPeriodId(null);
       } else if (!selectedPeriod) {
-        // Default to July 2020
+        // Default to July 2020 only if no period in URL
         const july2020 = periods.find((p) => p.start_date.startsWith("2020-07"));
         if (july2020?.has_summary) {
           selectPeriod(july2020);
         }
       }
     }
-  }, [periods, pendingPeriodId, loadPeriodById]);
+  }, [periods, selectedPeriod, loadPeriodById]);
 
   useEffect(() => {
     const handlePopState = () => {
@@ -188,7 +402,7 @@ export default function App() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Don't intercept if gallery is open or user is typing
-      if (galleryOpen) return;
+      if (galleryImageId !== null) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       
       if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
@@ -218,7 +432,7 @@ export default function App() {
     
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [periods, selectedPeriod, galleryOpen]);
+  }, [periods, selectedPeriod, galleryImageId]);
 
   async function loadPeriods() {
     setLoading(true);
@@ -385,63 +599,56 @@ export default function App() {
             <h1 style={styles.title} onClick={goToJuly2020}>{titleText}</h1>
           </header>
           {selectedPeriod ? (
-            <article style={styles.article}>
-              <h2 style={selectedPeriod.title ? styles.articleTitleSerif : styles.articleTitle}>
-                {selectedPeriod.title || selectedPeriod.label}
-              </h2>
+            (() => {
+              const layout = isNarrowScreen ? 3 : selectLayout(selectedPeriod.title || selectedPeriod.label);
+              const images = getPrioritizedImages(selectedPeriod.images);
+              const { overview, rest } = splitSummary(selectedPeriod.summary || "");
 
-              {selectedPeriod.summary && (() => {
-                const { overview } = splitSummary(selectedPeriod.summary);
-                return overview ? (
-                  <div className="markdown-content" style={styles.overview}>
-                    <CitedMarkdown content={stripOverviewHeading(overview)} referencesFrom={selectedPeriod.summary} />
-                  </div>
-                ) : null;
-              })()}
+              return (
+                <article style={styles.article}>
+                  {layout === 1 && (
+                    <Layout1
+                      period={selectedPeriod}
+                      overview={overview}
+                      images={images}
+                      onImageClick={setGalleryImageId}
+                      periodId={selectedPeriod.id}
+                    />
+                  )}
+                  {layout === 2 && (
+                    <Layout2
+                      period={selectedPeriod}
+                      overview={overview}
+                      images={images}
+                      onImageClick={setGalleryImageId}
+                      periodId={selectedPeriod.id}
+                    />
+                  )}
+                  {layout === 3 && (
+                    <Layout3
+                      period={selectedPeriod}
+                      overview={overview}
+                      images={images}
+                      onImageClick={setGalleryImageId}
+                      periodId={selectedPeriod.id}
+                    />
+                  )}
 
-              {selectedPeriod.images.length > 0 && (
-                <div
-                  style={styles.imageGallery}
-                  onClick={() => setGalleryOpen(true)}
-                >
-                  <h3 style={styles.galleryTitle}>
-                    Images ({selectedPeriod.images.length}) — click to view all
-                  </h3>
-                  <div style={styles.imageGrid}>
-                    {selectedPeriod.images.slice(0, 12).map((img) => (
-                      <div key={img.id} style={styles.imageWrapper}>
-                        <img
-                          src={getImageProxyUrl(img.slack_url)}
-                          alt={img.filename || "Image"}
-                          style={styles.image}
-                          loading="lazy"
-                          onError={(e) => {
-                            (e.target as HTMLImageElement).style.display = "none";
-                          }}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+                  <ImageGalleryModal
+                    images={selectedPeriod.images}
+                    isOpen={galleryImageId !== null}
+                    onClose={() => setGalleryImageId(null)}
+                    initialImageId={galleryImageId}
+                  />
 
-              <ImageGalleryModal
-                images={selectedPeriod.images}
-                isOpen={galleryOpen}
-                onClose={() => setGalleryOpen(false)}
-              />
-
-              <TopMessages periodId={selectedPeriod.id} />
-
-              {selectedPeriod.summary && (() => {
-                const { rest } = splitSummary(selectedPeriod.summary);
-                return rest ? (
-                  <div className="markdown-content">
-                    <CitedMarkdown content={rest} referencesFrom={selectedPeriod.summary} />
-                  </div>
-                ) : null;
-              })()}
-            </article>
+                  {rest && (
+                    <div className="markdown-content" style={styles.singleColumn}>
+                      <CitedMarkdown content={rest} referencesFrom={selectedPeriod.summary || ""} />
+                    </div>
+                  )}
+                </article>
+              );
+            })()
           ) : (
             <div style={styles.placeholder}>
               <p>Select a period from the timeline to view its summary</p>
@@ -600,10 +807,13 @@ const styles: { [key: string]: React.CSSProperties } = {
     msOverflowStyle: "none",
   },
   article: {
+    paddingTop: "30px",
+  },
+  singleColumn: {
     maxWidth: "720px",
     margin: "0 auto",
     paddingLeft: "75px",
-    paddingTop: "30px",
+    paddingRight: "32px",
   },
   articleTitle: {
     fontSize: "38px",
@@ -633,6 +843,21 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontSize: "14px",
     color: "#888",
     marginBottom: "24px",
+    fontStyle: "italic",
+  },
+  periodDate: {
+    fontSize: "18px",
+    color: "#444",
+    margin: 0,
+    marginTop: "48px",
+    fontFamily: '"Inter", sans-serif',
+  },
+  featuredUsers: {
+    fontSize: "16px",
+    color: "#555",
+    margin: 0,
+    marginTop: "48px",
+    fontFamily: '"Inter", sans-serif',
     fontStyle: "italic",
   },
   overview: {
@@ -690,5 +915,67 @@ const styles: { [key: string]: React.CSSProperties } = {
     padding: "16px",
     color: "#c00",
     textAlign: "center",
+  },
+  twoColumnHeader: {
+    display: "grid",
+    gridTemplateColumns: "1fr 1fr",
+    gap: "24px",
+    marginBottom: "32px",
+    paddingLeft: "24px",
+    paddingRight: "8px",
+    minHeight: "70vh",
+  },
+  overviewWithPadding: {
+    paddingTop: "64px",
+  },
+  centeredPane: {
+    display: "flex",
+    flexDirection: "column" as const,
+    justifyContent: "center",
+  },
+  fillPane: {
+    display: "flex",
+    flexDirection: "column" as const,
+    height: "100%",
+  },
+  imageStrip: {
+    display: "grid",
+    gridTemplateColumns: "repeat(4, 1fr)",
+    gap: "0",
+    marginBottom: "32px",
+    cursor: "pointer",
+  },
+  featuredImage: {
+    width: "100%",
+    aspectRatio: "4/3",
+    objectFit: "cover" as const,
+    borderRadius: "4px",
+  },
+  stripImage: {
+    width: "100%",
+    aspectRatio: "4/3",
+    objectFit: "cover" as const,
+  },
+  imageCaption: {
+    fontSize: "13px",
+    fontStyle: "italic",
+    color: "#666",
+    marginTop: "8px",
+    lineHeight: 1.4,
+  },
+  stripCaption: {
+    fontSize: "13px",
+    fontStyle: "italic",
+    color: "#666",
+    marginTop: "8px",
+    lineHeight: 1.4,
+    paddingLeft: "12px",
+    paddingRight: "12px",
+  },
+  heroImage: {
+    width: "100%",
+    height: "50vh",
+    objectFit: "cover" as const,
+    marginBottom: "8px",
   },
 };

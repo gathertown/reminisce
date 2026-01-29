@@ -7,9 +7,10 @@ interface Props {
   images: ImageRecord[];
   isOpen: boolean;
   onClose: () => void;
+  initialImageId?: number | null;
 }
 
-export default function ImageGalleryModal({ images, isOpen, onClose }: Props) {
+export default function ImageGalleryModal({ images, isOpen, onClose, initialImageId }: Props) {
   const [visibleCount, setVisibleCount] = useState(24);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [emojiMap, setEmojiMap] = useState<EmojiMap>({});
@@ -62,7 +63,13 @@ export default function ImageGalleryModal({ images, isOpen, onClose }: Props) {
   useEffect(() => {
     if (isOpen) {
       setVisibleCount(24);
-      setSelectedIndex(null);
+      // If initialImageId is provided, find its index and open lightbox
+      if (initialImageId != null) {
+        const idx = images.findIndex(img => img.id === initialImageId);
+        setSelectedIndex(idx >= 0 ? idx : null);
+      } else {
+        setSelectedIndex(null);
+      }
       document.body.style.overflow = "hidden";
       // Check if we need to load more after initial render
       setTimeout(checkAndLoadMore, 100);
@@ -72,7 +79,7 @@ export default function ImageGalleryModal({ images, isOpen, onClose }: Props) {
     return () => {
       document.body.style.overflow = "";
     };
-  }, [isOpen, checkAndLoadMore]);
+  }, [isOpen, initialImageId, images, checkAndLoadMore]);
 
   // Also check after visibleCount changes in case viewport still not filled
   useEffect(() => {

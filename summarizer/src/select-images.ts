@@ -2,7 +2,7 @@ import { parseArgs } from "util";
 import { spawn, execSync } from "child_process";
 import { writeFile, unlink, mkdir, appendFile } from "fs/promises";
 import path from "path";
-import { getDb, clearPeriodImages, insertPeriodImage, type Period } from "./db";
+import { getDb, insertPeriodImage, type Period } from "./db";
 import { buildImageSelectionPrompt } from "./prompt";
 
 const LOG_DIR = path.join(import.meta.dir, "../../data/logs");
@@ -261,10 +261,15 @@ async function processOnePeriod(
 
   console.log(`  Selected ${selections.length} images: ${selections.map((s) => s.id).join(", ")}`);
 
-  // Clear existing images for this period and insert new ones
-  clearPeriodImages(db, period.id);
+  // Get existing file IDs to avoid duplicates
+  const existingFileIds = new Set(
+    (db.prepare("SELECT file_id FROM period_images WHERE period_id = ?").all(period.id) as { file_id: string }[])
+      .map((r) => r.file_id)
+  );
 
-  // Look up file details and insert
+  // Look up file details and insert (preserving existing images)
+  let addedCount = 0;
+  let updatedCount = 0;
   for (const selection of selections) {
     const file = db
       .prepare(
@@ -280,6 +285,14 @@ async function processOnePeriod(
     } | null;
 
     if (file) {
+      if (existingFileIds.has(file.id)) {
+        // Update caption for existing image
+        db.prepare("UPDATE period_images SET caption = ? WHERE period_id = ? AND file_id = ?")
+          .run(selection.caption, period.id, file.id);
+        updatedCount++;
+        console.log(`    ${file.id}: updated caption`);
+        continue;
+      }
       insertPeriodImage(db, {
         period_id: period.id,
         file_id: file.id,
@@ -290,13 +303,14 @@ async function processOnePeriod(
         message_ts: file.message_ts,
         caption: selection.caption,
       });
+      addedCount++;
       console.log(`    ${file.id}: "${selection.caption?.slice(0, 60)}..."`);
     } else {
       console.log(`  Warning: file ${selection.id} not found in database`);
     }
   }
 
-  console.log(`  Saved ${selections.length} images for ${period.label}`);
+  console.log(`  Added ${addedCount} new, updated ${updatedCount} existing for ${period.label}`);
 }
 
 async function main() {

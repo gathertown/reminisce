@@ -33,6 +33,11 @@ cd webapp && bun install && cd client && bun install && cd ../..
 cd summarizer
 bun run summarize --init-db
 bun run summarize --import
+
+# Fetch custom emoji (requires SLACK_TOKEN env var)
+# This enables custom emoji to display correctly in the webapp
+export SLACK_TOKEN="xoxb-your-slack-bot-token"
+bun run summarize --fetch-emoji
 ```
 
 ### 3. Run the webapp

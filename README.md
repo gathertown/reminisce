@@ -73,7 +73,7 @@ bun run summarize --type month --all
 bun run summarize --type month --start 2021-03-01 --provider amp
 ```
 
-**Cost estimate:** ~$0.50-2.00 per month (depends on message volume, typically 50-200k tokens)
+**Cost estimate:** Free with Claude CLI (but rate limited). Use `--provider amp` to avoid rate limits (~$0.50-2.00 per month, depends on message volume).
 
 ### Step 2: Generate Chapter Titles
 

@@ -99,8 +99,9 @@ bun run summarize --generate-titles --type month --start 2021-01-01 --end 2021-1
 Uses Gemini to generate descriptions of all images in the Slack export. This enables semantic image search for the next step.
 
 ```bash
-# Set your Gemini API key
+# Set your API keys
 export GEMINI_API_KEY="your-api-key-here"
+export SLACK_TOKEN="xoxb-your-slack-bot-token"  # Required to fetch images from Slack
 
 # Describe all images (runs in parallel)
 bun run describe-images

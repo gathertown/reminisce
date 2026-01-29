@@ -14,6 +14,7 @@ RUN bun install
 
 # Copy source code
 WORKDIR /app
+COPY config ./config
 COPY webapp ./webapp
 
 # Build the client

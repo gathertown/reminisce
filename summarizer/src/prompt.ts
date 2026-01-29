@@ -154,6 +154,8 @@ Cover topics such as:
 - Include specific names, numbers, dates, and direct quotes when relevant
 - If the period has few messages, note that and keep the summary brief
 - **Do not include any preamble or meta-commentary** like "Now I will summarize" or "Here is the summary" - just output the summary directly
+- **Never hallucinate or guess people's names.** If you want to mention someone by name in the summary, look up their Slack user ID in the users table first: \`SELECT real_name, display_name FROM users WHERE id = 'U01ABC123'\`. Only include names you have verified from the database.
+- **Large channels may have hundreds or thousands of messages.** Use LIMIT and OFFSET to paginate through messages and build a complete picture of the month. Don't rely on just the first batch of results—important events may happen at any point in the period.
 - Begin exploring the data, then output only the final summary`;
 
 export function buildPrompt(periodLabel: string, startDate: string, endDate: string): string {

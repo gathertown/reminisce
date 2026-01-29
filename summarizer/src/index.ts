@@ -49,6 +49,9 @@ const { values } = parseArgs({
     "dry-run": {
       type: "boolean",
     },
+    preview: {
+      type: "boolean",
+    },
     provider: {
       type: "string",
       short: "p",
@@ -160,6 +163,7 @@ async function main() {
   bun run summarize --type quarter --start 2020-07-01 Summarize a specific quarter
   bun run summarize --type week --all            Generate all weeks
   bun run summarize --type week --all --dry-run  Dry run (don't call Claude)
+  bun run summarize --type month --start 2025-03-01 --preview  Generate but don't save
   bun run summarize --type week --start 2020-07-23 --provider amp   Use Amp instead of Claude
   bun run summarize --refresh-images             Refresh images for all periods (no LLM calls)
   bun run summarize --refresh-images --type week Refresh images for weeks only
@@ -172,13 +176,14 @@ async function main() {
   }
 
   const provider = (values.provider || "claude") as "claude" | "amp";
-  await summarizePeriod(values.type as PeriodType, values.start, values["dry-run"], provider);
+  await summarizePeriod(values.type as PeriodType, values.start, values["dry-run"], values.preview, provider);
 }
 
 async function summarizePeriod(
   type: PeriodType,
   startDate: string,
   dryRun?: boolean,
+  preview?: boolean,
   provider: "claude" | "amp" = "claude"
 ) {
   const range = getDateRange(type, startDate);
@@ -219,6 +224,12 @@ async function summarizePeriod(
   }
 
   console.log("\n--- Summary Generated ---\n");
+  console.log(summary);
+
+  if (preview) {
+    console.log("\n--- PREVIEW MODE: Not saving to database ---");
+    return;
+  }
 
   // Save to database
   const db2 = getDb();

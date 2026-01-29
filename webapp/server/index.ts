@@ -74,12 +74,51 @@ app.get("/api/periods/:id", (c) => {
   }
 
   const images = db
-    .prepare("SELECT * FROM period_images WHERE period_id = ?")
-    .all(id) as ImageRecord[];
+    .prepare(`
+      SELECT
+        pi.*,
+        m.id as message_id,
+        COUNT(r.id) as reaction_count
+      FROM period_images pi
+      LEFT JOIN messages m ON m.channel_id = pi.channel AND m.ts = pi.message_ts
+      LEFT JOIN reactions r ON r.message_id = m.id
+      WHERE pi.period_id = ?
+      GROUP BY pi.id
+      ORDER BY reaction_count DESC
+    `)
+    .all(id) as (ImageRecord & { message_id: number | null; reaction_count: number })[];
+
+  // Get reactions for all images in one query
+  const messageIds = images.map((img) => img.message_id).filter((id) => id !== null);
+  const reactionsMap = new Map<number, Array<{ emoji: string; count: number }>>();
+
+  if (messageIds.length > 0) {
+    const reactions = db
+      .prepare(`
+        SELECT message_id, emoji, COUNT(*) as count
+        FROM reactions
+        WHERE message_id IN (${messageIds.map(() => '?').join(',')})
+        GROUP BY message_id, emoji
+        ORDER BY count DESC
+      `)
+      .all(...messageIds) as Array<{ message_id: number; emoji: string; count: number }>;
+
+    for (const r of reactions) {
+      const list = reactionsMap.get(r.message_id) || [];
+      list.push({ emoji: r.emoji, count: r.count });
+      reactionsMap.set(r.message_id, list);
+    }
+  }
+
+  // Attach reactions to images
+  const imagesWithReactions = images.map((img) => ({
+    ...img,
+    reactions: img.message_id ? reactionsMap.get(img.message_id) || [] : [],
+  }));
 
   db.close();
 
-  return c.json({ ...period, images });
+  return c.json({ ...period, images: imagesWithReactions });
 });
 
 // Proxy Slack files with authentication (by URL)

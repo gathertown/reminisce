@@ -18,6 +18,8 @@ export interface ImageRecord {
   filetype: string | null;
   channel: string | null;
   message_ts: string | null;
+  reaction_count?: number;
+  reactions?: Array<{ emoji: string; count: number }>;
 }
 
 export interface PeriodWithImages extends Period {

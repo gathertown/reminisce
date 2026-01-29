@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import type { ImageRecord } from "../api";
-import { getImageProxyUrl } from "../api";
+import type { ImageRecord, EmojiMap } from "../api";
+import { getImageProxyUrl, fetchEmoji } from "../api";
+import EmojiDisplay from "./EmojiDisplay";
 
 interface Props {
   images: ImageRecord[];
@@ -11,9 +12,14 @@ interface Props {
 export default function ImageGalleryModal({ images, isOpen, onClose }: Props) {
   const [visibleCount, setVisibleCount] = useState(24);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const [emojiMap, setEmojiMap] = useState<EmojiMap>({});
   const contentRef = useRef<HTMLDivElement>(null);
 
   const selectedImage = selectedIndex !== null ? images[selectedIndex] : null;
+
+  useEffect(() => {
+    fetchEmoji().then(setEmojiMap);
+  }, []);
 
   const goToPrevious = useCallback(() => {
     if (selectedIndex !== null && selectedIndex > 0) {
@@ -152,6 +158,16 @@ export default function ImageGalleryModal({ images, isOpen, onClose }: Props) {
             {selectedImage.channel && <span>#{selectedImage.channel}</span>}
             <span style={styles.imageCounter}>{selectedIndex! + 1} / {images.length}</span>
           </div>
+          {selectedImage.reactions && selectedImage.reactions.length > 0 && (
+            <div style={styles.lightboxReactions}>
+              {selectedImage.reactions.slice(0, 10).map((r) => (
+                <span key={r.emoji} style={styles.reaction}>
+                  <EmojiDisplay name={r.emoji} emojiMap={emojiMap} size={18} />
+                  <span style={styles.reactionCount}>{r.count}</span>
+                </span>
+              ))}
+            </div>
+          )}
           <button
             style={styles.lightboxClose}
             onClick={() => setSelectedIndex(null)}
@@ -321,5 +337,29 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   imageCounter: {
     opacity: 0.7,
+  },
+  lightboxReactions: {
+    position: "absolute",
+    bottom: "60px",
+    left: "50%",
+    transform: "translateX(-50%)",
+    display: "flex",
+    gap: "8px",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    maxWidth: "80vw",
+  },
+  reaction: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: "4px",
+    background: "#fff",
+    borderRadius: "12px",
+    padding: "4px 10px",
+  },
+  reactionCount: {
+    fontSize: "13px",
+    color: "#333",
+    fontWeight: 500,
   },
 };

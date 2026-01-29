@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { getSlackMessageUrl } from "../company";
 
 interface Props {
   content: string;
@@ -8,15 +9,6 @@ interface Props {
 }
 
 type CitationMap = Map<string, { channelId: string; ts: string; threadTs?: string }>;
-
-function getSlackMessageUrl(channelId: string, ts: string, threadTs?: string): string {
-  const tsWithoutDot = ts.replace(".", "");
-  let url = `https://gather-town.slack.com/archives/${channelId}/p${tsWithoutDot}`;
-  if (threadTs) {
-    url += `?thread_ts=${threadTs}&cid=${channelId}`;
-  }
-  return url;
-}
 
 function parseReferences(content: string): CitationMap {
   const citations: CitationMap = new Map();

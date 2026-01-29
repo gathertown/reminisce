@@ -279,7 +279,7 @@ export default function App() {
       const date = formatPeriodDate(selectedPeriod.label);
       document.title = `${title} | ${date}`;
     } else {
-      document.title = "Reminisce - Gather Slack Archive";
+      document.title = "Reminisce";
     }
   }, [selectedPeriod]);
 

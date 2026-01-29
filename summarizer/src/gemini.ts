@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { COMPANY } from "./company";
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
 const SLACK_TOKEN = process.env.SLACK_TOKEN;
@@ -6,10 +7,10 @@ const SLACK_TOKEN = process.env.SLACK_TOKEN;
 const MODEL = "gemini-2.5-flash-lite";
 const BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
 
-const SYSTEM_PROMPT = `You are describing images from Gather, a virtual office platform where remote teams collaborate. Gather provides a 2D virtual workspace where people move avatars around and have video calls when near each other.
+const SYSTEM_PROMPT = `You are describing images from ${COMPANY.name} (${COMPANY.description}).
 
 Common image types:
-- Screenshots of Gather spaces (2D overhead view, pixel-art avatars)
+${COMPANY.imageContext}
 - Video call screenshots showing team members
 - Screen shares of code, dashboards, presentations
 - Product mockups and design iterations

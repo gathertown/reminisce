@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { fetchTopMessages, fetchEmoji, type TopMessage, type EmojiMap, type UsersMap, type SortBy } from "../api";
 import SlackMessage from "./SlackMessage";
 import EmojiDisplay from "./EmojiDisplay";
+import { getSlackMessageUrl } from "../company";
 
 const MAX_MESSAGE_HEIGHT = 150;
 
@@ -113,11 +114,7 @@ interface Props {
   fullWidth?: boolean;
 }
 
-function getSlackMessageUrl(channelId: string, ts: string): string {
-  // Slack URL format: https://{workspace}.slack.com/archives/{channel}/p{timestamp_without_dot}
-  const tsWithoutDot = ts.replace(".", "");
-  return `https://gather-town.slack.com/archives/${channelId}/p${tsWithoutDot}`;
-}
+
 
 export default function TopMessages({ periodId, fullWidth = false }: Props) {
   const [messages, setMessages] = useState<TopMessage[]>([]);

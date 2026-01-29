@@ -2,14 +2,10 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { searchMessages, fetchEmoji, type TopMessage, type EmojiMap, type UsersMap, type SortBy } from "./api";
 import SlackMessage from "./components/SlackMessage";
 import EmojiDisplay from "./components/EmojiDisplay";
+import { getSlackMessageUrl } from "./company";
 import "./markdown.css";
 
 const PAGE_SIZE = 30;
-
-function getSlackMessageUrl(channelId: string, ts: string): string {
-  const tsWithoutDot = ts.replace(".", "");
-  return `https://gather-town.slack.com/archives/${channelId}/p${tsWithoutDot}`;
-}
 
 export default function SearchPage() {
   const [query, setQuery] = useState("");

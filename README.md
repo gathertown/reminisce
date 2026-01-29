@@ -156,6 +156,20 @@ bun run summarize --refresh-images --type month
 | Select Images | $0.10-0.30/period | ~$10-20 |
 | **Total** | | **~$160-230** |
 
+## Adapting for Another Company
+
+This project was built for Gather but can be adapted for any Slack workspace. All company-specific configuration is in a single file:
+
+**`config/company.ts`**
+
+Edit this file to configure:
+- Company name and description (for AI context)
+- Slack workspace subdomain (for message links)
+- Image context (typical image types for your company)
+- Title context (for chapter title generation)
+- Example caption (for image selection prompts)
+- App branding title
+
 ## Deployment
 
 See [deploy/README.md](deploy/README.md) for Kubernetes deployment instructions.

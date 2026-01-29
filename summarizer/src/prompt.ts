@@ -1,6 +1,7 @@
 import { DB_PATH } from "./db";
+import { COMPANY } from "./company";
 
-export const SUMMARY_PROMPT_TEMPLATE = `You are analyzing a Slack export from Gather (a virtual office/video chat startup founded in 2020).
+export const SUMMARY_PROMPT_TEMPLATE = `You are analyzing a Slack export from ${COMPANY.name} (${COMPANY.description}).
 
 Your task is to write a comprehensive summary of what happened during a specific time period.
 
@@ -165,7 +166,7 @@ export function buildPrompt(periodLabel: string, startDate: string, endDate: str
     .replace(/{END_DATE}/g, endDate);
 }
 
-export const TITLE_PROMPT_TEMPLATE = `You are writing chapter titles for a retrospective book about Gather, a virtual office startup. Given a summary of what happened during a specific time period, write an evocative chapter title that captures the essence of that period.
+export const TITLE_PROMPT_TEMPLATE = `You are writing chapter titles for ${COMPANY.titleContext}. Given a summary of what happened during a specific time period, write an evocative chapter title that captures the essence of that period.
 
 ## Time Period
 {PERIOD_LABEL}
@@ -191,7 +192,7 @@ export function buildTitlePrompt(periodLabel: string, summary: string): string {
     .replace(/{SUMMARY}/g, summary);
 }
 
-export const IMAGE_SELECTION_PROMPT_TEMPLATE = `You are selecting representative images for a chapter of a retrospective book about Gather, a virtual office startup.
+export const IMAGE_SELECTION_PROMPT_TEMPLATE = `You are selecting representative images for a chapter of ${COMPANY.titleContext}.
 
 ## Time Period
 {PERIOD_LABEL} ({START_DATE} to {END_DATE})
@@ -291,7 +292,7 @@ Output ONLY a JSON array of exactly 5 objects, in order of prominence (most impo
 \`\`\`json
 [
   {"id": "F01ABC123", "caption": "The team celebrates crossing $100K in revenue with a virtual champagne toast."},
-  {"id": "F02DEF456", "caption": "An early mockup of the avatar customization screen that would become one of Gather's most beloved features."},
+  {"id": "F02DEF456", "caption": "${COMPANY.exampleCaption}"},
   ...
 ]
 \`\`\`

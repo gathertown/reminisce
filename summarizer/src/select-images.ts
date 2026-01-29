@@ -4,14 +4,15 @@ import { writeFile, unlink, mkdir, appendFile } from "fs/promises";
 import path from "path";
 import { getDb, insertPeriodImage, type Period } from "./db";
 import { buildImageSelectionPrompt } from "./prompt";
+import { COMPANY } from "./company";
 
 const LOG_DIR = path.join(import.meta.dir, "../../data/logs");
 
 function findThreadForPeriod(period: Period): string | null {
   try {
-    // Summarization threads are titled "Analyzing Gather Slack export {Month} {Year}"
+    // Summarization threads are titled "Analyzing {Company} Slack export {Month} {Year}"
     // e.g., "Analyzing Gather Slack export July 2022"
-    const searchQuery = `Analyzing Gather Slack export ${period.label}`;
+    const searchQuery = `Analyzing ${COMPANY.name} Slack export ${period.label}`;
     const output = execSync(`amp threads search "${searchQuery}" --limit 5 2>/dev/null`, {
       encoding: "utf-8",
       timeout: 30000,

@@ -646,7 +646,7 @@ export default function App() {
                   )}
 
                   <ImageGalleryModal
-                    images={selectedPeriod.images}
+                    images={getPrioritizedImages(selectedPeriod.images)}
                     isOpen={galleryImageId !== null}
                     onClose={() => setGalleryImageId(null)}
                     initialImageId={galleryImageId}

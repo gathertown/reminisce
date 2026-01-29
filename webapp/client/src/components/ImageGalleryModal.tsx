@@ -124,20 +124,23 @@ export default function ImageGalleryModal({ images, isOpen, onClose, initialImag
             ›
           </button>
         )}
-        <div style={styles.lightboxInfo}>
+        <div style={styles.lightboxInfoContainer}>
+          {selectedImage.reactions && selectedImage.reactions.length > 0 && (
+            <div style={styles.lightboxReactions}>
+              {selectedImage.reactions.slice(0, 10).map((r) => (
+                <span key={r.emoji} style={styles.reaction}>
+                  <EmojiDisplay name={r.emoji} emojiMap={emojiMap} size={18} />
+                  <span style={styles.reactionCount}>{r.count}</span>
+                </span>
+              ))}
+            </div>
+          )}
           {selectedImage.caption && <span style={styles.caption}>{selectedImage.caption}</span>}
-          <span style={styles.imageCounter}>{selectedIndex! + 1} / {images.length}</span>
+          <span style={styles.imageCounter}>
+            {selectedImage.filename && <span>{selectedImage.filename} </span>}
+            {selectedIndex! + 1}/{images.length}
+          </span>
         </div>
-        {selectedImage.reactions && selectedImage.reactions.length > 0 && (
-          <div style={styles.lightboxReactions}>
-            {selectedImage.reactions.slice(0, 10).map((r) => (
-              <span key={r.emoji} style={styles.reaction}>
-                <EmojiDisplay name={r.emoji} emojiMap={emojiMap} size={18} />
-                <span style={styles.reactionCount}>{r.count}</span>
-              </span>
-            ))}
-          </div>
-        )}
         <button
           style={styles.lightboxClose}
           onClick={onClose}
@@ -300,7 +303,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     maxHeight: "90vh",
     objectFit: "contain",
   },
-  lightboxInfo: {
+  lightboxInfoContainer: {
     position: "absolute",
     bottom: "24px",
     left: "50%",
@@ -308,7 +311,10 @@ const styles: { [key: string]: React.CSSProperties } = {
     color: "#fff",
     fontSize: "14px",
     display: "flex",
-    gap: "16px",
+    flexDirection: "column",
+    alignItems: "center",
+    gap: "12px",
+    maxWidth: "80vw",
   },
   lightboxClose: {
     position: "absolute",
@@ -354,15 +360,10 @@ const styles: { [key: string]: React.CSSProperties } = {
     opacity: 0.7,
   },
   lightboxReactions: {
-    position: "absolute",
-    bottom: "60px",
-    left: "50%",
-    transform: "translateX(-50%)",
     display: "flex",
     gap: "8px",
     flexWrap: "wrap",
     justifyContent: "center",
-    maxWidth: "80vw",
   },
   reaction: {
     display: "inline-flex",

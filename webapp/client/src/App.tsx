@@ -856,7 +856,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontSize: "16px",
     color: "#555",
     margin: 0,
-    marginTop: "48px",
+    marginTop: "24px",
     fontFamily: '"Inter", sans-serif',
     fontStyle: "italic",
   },

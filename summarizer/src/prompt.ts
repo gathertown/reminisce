@@ -188,3 +188,129 @@ export function buildTitlePrompt(periodLabel: string, summary: string): string {
     .replace(/{PERIOD_LABEL}/g, periodLabel)
     .replace(/{SUMMARY}/g, summary);
 }
+
+export const IMAGE_SELECTION_PROMPT_TEMPLATE = `You are selecting representative images for a chapter of a retrospective book about Gather, a virtual office startup.
+
+## Time Period
+{PERIOD_LABEL} ({START_DATE} to {END_DATE})
+
+## Chapter Summary
+{SUMMARY}
+
+## Database Location
+All Slack data has been imported into a SQLite database at:
+${DB_PATH}
+
+## Database Schema
+
+\`\`\`sql
+-- Files table with AI-generated descriptions
+CREATE TABLE files (
+  id TEXT PRIMARY KEY,
+  message_id INTEGER,
+  channel_id TEXT,        -- Note: this contains the channel NAME, not ID
+  message_ts TEXT,
+  name TEXT,
+  filetype TEXT,
+  url_private TEXT,
+  description TEXT,       -- AI-generated description of the image
+  description_error TEXT
+);
+
+-- Messages table
+CREATE TABLE messages (
+  id INTEGER PRIMARY KEY,
+  channel_id TEXT NOT NULL,
+  user_id TEXT,
+  ts TEXT NOT NULL,
+  date TEXT NOT NULL,
+  text TEXT,
+  thread_ts TEXT,
+  reply_count INTEGER DEFAULT 0
+);
+
+-- Reactions table (for gauging engagement)
+CREATE TABLE reactions (
+  id INTEGER PRIMARY KEY,
+  message_id INTEGER NOT NULL,
+  emoji TEXT NOT NULL,
+  user_id TEXT NOT NULL
+);
+
+-- Users table
+CREATE TABLE users (
+  id TEXT PRIMARY KEY,
+  name TEXT,
+  real_name TEXT,
+  display_name TEXT
+);
+\`\`\`
+
+## Useful Queries
+
+Get images with descriptions and reaction counts for this period:
+\`\`\`bash
+sqlite3 "${DB_PATH}" "SELECT f.id, f.name, f.channel_id, f.description, COUNT(r.id) as reactions FROM files f JOIN messages m ON f.message_id = m.id LEFT JOIN reactions r ON r.message_id = m.id WHERE f.description IS NOT NULL AND m.date >= '{START_DATE}' AND m.date < '{END_DATE}' GROUP BY f.id ORDER BY reactions DESC LIMIT 50"
+\`\`\`
+
+Get thread context for an image (to understand why it was posted):
+\`\`\`bash
+sqlite3 "${DB_PATH}" "SELECT u.display_name, m.text FROM messages m LEFT JOIN users u ON m.user_id = u.id WHERE m.thread_ts = (SELECT thread_ts FROM messages WHERE id = FILE_MESSAGE_ID) ORDER BY m.ts LIMIT 10"
+\`\`\`
+
+Get images from specific channels:
+\`\`\`bash
+sqlite3 "${DB_PATH}" "SELECT f.id, f.name, f.description FROM files f JOIN messages m ON f.message_id = m.id WHERE f.channel_id = 'general' AND f.description IS NOT NULL AND m.date >= '{START_DATE}' AND m.date < '{END_DATE}'"
+\`\`\`
+
+## Selection Guidelines
+
+Select exactly 5 images that best represent the headlines and key events from this period's summary.
+
+**Constraints:**
+- At most 2 images may be from social/casual channels (low-fidelity, social-*, watercooler, random)
+- The remaining 3+ images should represent strategy, direction, product launches, or significant company events
+- Prioritize images that are likely to be colorful and visually interesting (product screenshots, celebrations, team photos over plain text screenshots)
+- Images with more reactions often indicate higher significance to the team
+
+**Process:**
+1. Read the summary to identify the key headlines and events
+2. Query images from this period, starting with high-reaction images
+3. For promising images, check thread context to understand their significance
+4. Match images to specific events mentioned in the summary
+5. Ensure diversity: different events, different channels, visual variety
+
+## Output Format
+
+Output ONLY a JSON array of exactly 5 objects, in order of prominence (most important first). Each object should have:
+- \`id\`: The file ID
+- \`caption\`: A caption suitable for a retrospective coffee table book (1-2 sentences, evocative, provides context for someone flipping through the book)
+
+\`\`\`json
+[
+  {"id": "F01ABC123", "caption": "The team celebrates crossing $100K in revenue with a virtual champagne toast."},
+  {"id": "F02DEF456", "caption": "An early mockup of the avatar customization screen that would become one of Gather's most beloved features."},
+  ...
+]
+\`\`\`
+
+Caption guidelines:
+- Write in past tense, as if describing a historical moment
+- Include specific context (what milestone, what feature, who was involved if notable)
+- Evocative but factual—this is an archival document
+- Don't start every caption with "The team..." - vary your sentence structure
+
+Do not include any explanation or commentary—just the JSON array.`;
+
+export function buildImageSelectionPrompt(
+  periodLabel: string,
+  startDate: string,
+  endDate: string,
+  summary: string
+): string {
+  return IMAGE_SELECTION_PROMPT_TEMPLATE
+    .replace(/{PERIOD_LABEL}/g, periodLabel)
+    .replace(/{START_DATE}/g, startDate)
+    .replace(/{END_DATE}/g, endDate)
+    .replace(/{SUMMARY}/g, summary);
+}

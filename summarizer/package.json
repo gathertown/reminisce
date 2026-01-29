@@ -5,9 +5,14 @@
   "scripts": {
     "summarize": "bun run src/index.ts",
     "progress": "bun run src/progress.ts",
-    "parallel": "bun run src/parallel.ts"
+    "parallel": "bun run src/parallel.ts",
+    "describe-images": "bun run src/describe-images.ts",
+    "select-images": "bun run src/select-images.ts"
   },
   "devDependencies": {
     "@types/bun": "latest"
+  },
+  "dependencies": {
+    "sharp": "^0.34.5"
   }
 }

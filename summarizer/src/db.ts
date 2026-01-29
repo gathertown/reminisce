@@ -110,6 +110,37 @@ export function initDb() {
     // Column already exists
   }
 
+  // Migration: add description columns to files table
+  try {
+    db.exec("ALTER TABLE files ADD COLUMN description TEXT");
+  } catch {
+    // Column already exists
+  }
+  try {
+    db.exec("ALTER TABLE files ADD COLUMN description_error TEXT");
+  } catch {
+    // Column already exists
+  }
+  try {
+    db.exec("ALTER TABLE files ADD COLUMN description_generated_at TEXT");
+  } catch {
+    // Column already exists
+  }
+
+  // Migration: add caption column to period_images table
+  try {
+    db.exec("ALTER TABLE period_images ADD COLUMN caption TEXT");
+  } catch {
+    // Column already exists
+  }
+
+  // Migration: add thread_id column to periods table
+  try {
+    db.exec("ALTER TABLE periods ADD COLUMN thread_id TEXT");
+  } catch {
+    // Column already exists
+  }
+
   db.exec(`
     CREATE TABLE IF NOT EXISTS period_images (
       id INTEGER PRIMARY KEY,
@@ -146,17 +177,20 @@ export interface Period {
   label: string;
   summary: string | null;
   title: string | null;
+  thread_id: string | null;
   created_at: string;
 }
 
 export interface ImageRecord {
   id: number;
   period_id: number;
+  file_id: string | null;
   slack_url: string;
   filename: string | null;
   filetype: string | null;
   channel: string | null;
   message_ts: string | null;
+  caption: string | null;
 }
 
 export function insertPeriod(
@@ -188,17 +222,19 @@ export function insertPeriodImage(
   image: Omit<ImageRecord, "id">
 ): number {
   const stmt = db.prepare(`
-    INSERT INTO period_images (period_id, slack_url, filename, filetype, channel, message_ts)
-    VALUES (?, ?, ?, ?, ?, ?)
+    INSERT INTO period_images (period_id, file_id, slack_url, filename, filetype, channel, message_ts, caption)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     RETURNING id
   `);
   const result = stmt.get(
     image.period_id,
+    image.file_id,
     image.slack_url,
     image.filename,
     image.filetype,
     image.channel,
-    image.message_ts
+    image.message_ts,
+    image.caption
   ) as { id: number };
   return result.id;
 }

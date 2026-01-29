@@ -269,6 +269,13 @@ export default function App() {
     setUrlParams(type, null);
   }
 
+  function goToJuly2020() {
+    const july2020 = periods.find((p) => p.start_date.startsWith("2020-07"));
+    if (july2020?.has_summary) {
+      selectPeriod(july2020);
+    }
+  }
+
   async function selectPeriod(period: Period) {
     setUrlParams(periodType, period.id);
     
@@ -375,7 +382,7 @@ export default function App() {
 
         <main ref={mainRef} style={styles.main} className="main-scrollbar">
           <header style={styles.header}>
-            <h1 style={styles.title}>{titleText}</h1>
+            <h1 style={styles.title} onClick={goToJuly2020}>{titleText}</h1>
           </header>
           {selectedPeriod ? (
             <article style={styles.article}>
@@ -467,6 +474,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     color: "#272DCE",
     margin: 0,
     lineHeight: 1,
+    cursor: "pointer",
   },
   subtitle: {
     fontSize: "14px",
@@ -632,9 +640,9 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   imageGallery: {
     marginBottom: "32px",
-    padding: "16px",
+    padding: "24px",
     background: "#fafafa",
-    borderRadius: "4px",
+    borderRadius: "8px",
     border: "1px solid #e0e0e0",
     cursor: "pointer",
     transition: "background 0.15s",
@@ -644,7 +652,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontWeight: 600,
     fontFamily: '"Inter", sans-serif',
     color: "#666",
-    marginBottom: "12px",
+    marginBottom: "16px",
     textTransform: "uppercase",
     letterSpacing: "0.5px",
   },

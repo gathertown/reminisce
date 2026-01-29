@@ -145,10 +145,10 @@ const styles: { [key: string]: React.CSSProperties } = {
     marginBottom: "16px",
   },
   title: {
-    fontSize: "14px",
+    fontSize: "12px",
     fontWeight: 600,
     fontFamily: '"Inter", sans-serif',
-    color: "#333",
+    color: "#666",
     margin: 0,
     textTransform: "uppercase",
     letterSpacing: "0.5px",

@@ -604,6 +604,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     color: "#1a1a1a",
     marginBottom: "24px",
     letterSpacing: "-0.5px",
+    lineHeight: "50px",
   },
   articleTitleSerif: {
     fontSize: "38px",
@@ -612,6 +613,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontStyle: "italic",
     color: "#1a1a1a",
     marginBottom: "24px",
+    lineHeight: "50px",
   },
   periodSubtitle: {
     fontSize: "14px",

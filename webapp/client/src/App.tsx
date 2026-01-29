@@ -272,6 +272,17 @@ export default function App() {
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
+  // Update document title when period changes
+  useEffect(() => {
+    if (selectedPeriod) {
+      const title = selectedPeriod.title || selectedPeriod.label;
+      const date = formatPeriodDate(selectedPeriod.label);
+      document.title = `${title} | ${date}`;
+    } else {
+      document.title = "Reminisce - Gather Slack Archive";
+    }
+  }, [selectedPeriod]);
+
   // Animate title on scroll and track scroll progress
   useEffect(() => {
     const main = mainRef.current;

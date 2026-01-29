@@ -44,13 +44,14 @@ export default function ImageGalleryModal({ images, isOpen, onClose, initialImag
       } else if (e.key === "ArrowRight") {
         goToNext();
       } else if (e.key === "Escape") {
-        setSelectedIndex(null);
+        // Close the whole modal instead of going back to grid
+        onClose();
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selectedIndex, goToPrevious, goToNext]);
+  }, [selectedIndex, goToPrevious, goToNext, onClose]);
 
   const checkAndLoadMore = useCallback(() => {
     const el = contentRef.current;
@@ -97,6 +98,60 @@ export default function ImageGalleryModal({ images, isOpen, onClose, initialImag
 
   if (!isOpen) return null;
 
+  // If we have a selected image, go directly to lightbox (skip thumbnail grid)
+  if (selectedImage) {
+    return (
+      <div style={styles.lightbox} onClick={onClose}>
+        {selectedIndex !== null && selectedIndex > 0 && (
+          <button
+            style={styles.chevronLeft}
+            onClick={(e) => { e.stopPropagation(); goToPrevious(); }}
+          >
+            ‹
+          </button>
+        )}
+        <img
+          src={getImageProxyUrl(selectedImage.slack_url)}
+          alt={selectedImage.filename || "Image"}
+          style={styles.lightboxImage}
+          onClick={(e) => e.stopPropagation()}
+        />
+        {selectedIndex !== null && selectedIndex < images.length - 1 && (
+          <button
+            style={styles.chevronRight}
+            onClick={(e) => { e.stopPropagation(); goToNext(); }}
+          >
+            ›
+          </button>
+        )}
+        <div style={styles.lightboxInfo}>
+          {selectedImage.caption && <span style={styles.caption}>{selectedImage.caption}</span>}
+          <span style={styles.imageCounter}>{selectedIndex! + 1} / {images.length}</span>
+        </div>
+        {selectedImage.reactions && selectedImage.reactions.length > 0 && (
+          <div style={styles.lightboxReactions}>
+            {selectedImage.reactions.slice(0, 10).map((r) => (
+              <span key={r.emoji} style={styles.reaction}>
+                <EmojiDisplay name={r.emoji} emojiMap={emojiMap} size={18} />
+                <span style={styles.reactionCount}>{r.count}</span>
+              </span>
+            ))}
+          </div>
+        )}
+        <button
+          style={styles.lightboxClose}
+          onClick={onClose}
+        >
+          ✕
+        </button>
+      </div>
+    );
+  }
+
+  // Thumbnail grid view (commented out for now)
+  return null;
+
+  /* 
   return (
     <div style={styles.overlay} onClick={onClose}>
       <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
@@ -135,56 +190,9 @@ export default function ImageGalleryModal({ images, isOpen, onClose, initialImag
           )}
         </div>
       </div>
-
-      {selectedImage && (
-        <div style={styles.lightbox} onClick={(e) => { e.stopPropagation(); setSelectedIndex(null); }}>
-          {selectedIndex !== null && selectedIndex > 0 && (
-            <button
-              style={styles.chevronLeft}
-              onClick={(e) => { e.stopPropagation(); goToPrevious(); }}
-            >
-              ‹
-            </button>
-          )}
-          <img
-            src={getImageProxyUrl(selectedImage.slack_url)}
-            alt={selectedImage.filename || "Image"}
-            style={styles.lightboxImage}
-            onClick={(e) => e.stopPropagation()}
-          />
-          {selectedIndex !== null && selectedIndex < images.length - 1 && (
-            <button
-              style={styles.chevronRight}
-              onClick={(e) => { e.stopPropagation(); goToNext(); }}
-            >
-              ›
-            </button>
-          )}
-          <div style={styles.lightboxInfo}>
-            {selectedImage.filename && <span>{selectedImage.filename}</span>}
-            {selectedImage.channel && <span>#{selectedImage.channel}</span>}
-            <span style={styles.imageCounter}>{selectedIndex! + 1} / {images.length}</span>
-          </div>
-          {selectedImage.reactions && selectedImage.reactions.length > 0 && (
-            <div style={styles.lightboxReactions}>
-              {selectedImage.reactions.slice(0, 10).map((r) => (
-                <span key={r.emoji} style={styles.reaction}>
-                  <EmojiDisplay name={r.emoji} emojiMap={emojiMap} size={18} />
-                  <span style={styles.reactionCount}>{r.count}</span>
-                </span>
-              ))}
-            </div>
-          )}
-          <button
-            style={styles.lightboxClose}
-            onClick={() => setSelectedIndex(null)}
-          >
-            ✕
-          </button>
-        </div>
-      )}
     </div>
   );
+  */
 }
 
 const styles: { [key: string]: React.CSSProperties } = {
@@ -368,5 +376,12 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontSize: "13px",
     color: "#333",
     fontWeight: 500,
+  },
+  caption: {
+    maxWidth: "60vw",
+    textAlign: "center",
+    background: "rgba(0, 0, 0, 0.8)",
+    padding: "12px 20px",
+    borderRadius: "6px",
   },
 };

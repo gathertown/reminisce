@@ -54,10 +54,15 @@ interface SlackFile {
   url_private?: string;
 }
 
-export async function importSlackData() {
+export async function importSlackData(options: { publicOnly?: boolean } = {}) {
+  const { publicOnly = false } = options;
+
   console.log("Importing Slack data into SQLite...");
   console.log("Database:", DB_PATH);
   console.log("Slack export:", SLACK_EXPORT_PATH);
+  if (publicOnly) {
+    console.log("Mode: PUBLIC ONLY (skipping DMs, MPIMs, and private channels)");
+  }
 
   const db = getDb();
 
@@ -65,21 +70,26 @@ export async function importSlackData() {
   console.log("\nImporting users...");
   await importUsers(db);
 
-  // Import channels
+  // Import channels (and optionally private channels)
   console.log("Importing channels...");
-  await importChannels(db);
+  const publicChannelNames = await importChannels(db, publicOnly);
 
-  // Import DMs
-  console.log("Importing DMs...");
-  await importDMs(db);
+  if (!publicOnly) {
+    // Import DMs
+    console.log("Importing DMs...");
+    await importDMs(db);
 
-  // Import group DMs (MPIMs)
-  console.log("Importing group DMs...");
-  await importMPIMs(db);
+    // Import group DMs (MPIMs)
+    console.log("Importing group DMs...");
+    await importMPIMs(db);
+  } else {
+    console.log("Skipping DMs (public-only mode)");
+    console.log("Skipping group DMs (public-only mode)");
+  }
 
-  // Import messages from all channel folders
+  // Import messages from channel folders
   console.log("Importing messages...");
-  await importMessages(db);
+  await importMessages(db, publicOnly ? publicChannelNames : null);
 
   // Show stats
   const userCount = (db.prepare("SELECT COUNT(*) as c FROM users").get() as { c: number }).c;
@@ -125,7 +135,7 @@ async function importUsers(db: Database) {
   console.log(`  Imported ${users.length} users`);
 }
 
-async function importChannels(db: Database) {
+async function importChannels(db: Database, publicOnly: boolean): Promise<Set<string>> {
   const channelsPath = path.join(SLACK_EXPORT_PATH, "channels.json");
   const content = await readFile(channelsPath, "utf-8");
   const channels: SlackChannel[] = JSON.parse(content);
@@ -134,6 +144,8 @@ async function importChannels(db: Database) {
     INSERT OR REPLACE INTO channels (id, name, type, is_archived, created, creator, topic, purpose)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
   `);
+
+  const publicChannelNames = new Set<string>();
 
   for (const channel of channels) {
     stmt.run(
@@ -146,33 +158,40 @@ async function importChannels(db: Database) {
       channel.topic?.value || null,
       channel.purpose?.value || null
     );
+    publicChannelNames.add(channel.name);
   }
 
   console.log(`  Imported ${channels.length} channels`);
 
-  // Also import groups (private channels)
-  try {
-    const groupsPath = path.join(SLACK_EXPORT_PATH, "groups.json");
-    const groupsContent = await readFile(groupsPath, "utf-8");
-    const groups: SlackChannel[] = JSON.parse(groupsContent);
+  // Also import groups (private channels) unless publicOnly
+  if (!publicOnly) {
+    try {
+      const groupsPath = path.join(SLACK_EXPORT_PATH, "groups.json");
+      const groupsContent = await readFile(groupsPath, "utf-8");
+      const groups: SlackChannel[] = JSON.parse(groupsContent);
 
-    for (const group of groups) {
-      stmt.run(
-        group.id,
-        group.name,
-        "group",
-        group.is_archived ? 1 : 0,
-        group.created || null,
-        group.creator || null,
-        group.topic?.value || null,
-        group.purpose?.value || null
-      );
+      for (const group of groups) {
+        stmt.run(
+          group.id,
+          group.name,
+          "group",
+          group.is_archived ? 1 : 0,
+          group.created || null,
+          group.creator || null,
+          group.topic?.value || null,
+          group.purpose?.value || null
+        );
+      }
+
+      console.log(`  Imported ${groups.length} private channels`);
+    } catch {
+      console.log("  No groups.json found");
     }
-
-    console.log(`  Imported ${groups.length} private channels`);
-  } catch {
-    console.log("  No groups.json found");
+  } else {
+    console.log("  Skipping private channels (public-only mode)");
   }
+
+  return publicChannelNames;
 }
 
 async function importDMs(db: Database) {
@@ -218,9 +237,16 @@ async function importMPIMs(db: Database) {
   console.log(`  Imported ${mpims.length} group DMs`);
 }
 
-async function importMessages(db: Database) {
+async function importMessages(db: Database, publicChannelNames: Set<string> | null) {
   const entries = await readdir(SLACK_EXPORT_PATH, { withFileTypes: true });
-  const folders = entries.filter((e) => e.isDirectory()).map((e) => e.name);
+  let folders = entries.filter((e) => e.isDirectory()).map((e) => e.name);
+
+  // If publicChannelNames is provided, only import messages from those channels
+  if (publicChannelNames) {
+    const originalCount = folders.length;
+    folders = folders.filter((f) => publicChannelNames.has(f));
+    console.log(`  Filtering to ${folders.length} public channels (skipped ${originalCount - folders.length} private folders)`);
+  }
 
   const msgStmt = db.prepare(`
     INSERT OR IGNORE INTO messages (channel_id, user_id, ts, date, text, thread_ts, reply_count, has_files)
@@ -318,5 +344,17 @@ async function importMessages(db: Database) {
 
 // Run if called directly
 if (import.meta.main) {
-  importSlackData().catch(console.error);
+  const args = process.argv.slice(2);
+  const publicOnly = args.includes("--public-only");
+
+  if (args.includes("--help") || args.includes("-h")) {
+    console.log("Usage: bun run import.ts [options]");
+    console.log("");
+    console.log("Options:");
+    console.log("  --public-only  Skip importing DMs, MPIMs, and private channels");
+    console.log("  --help, -h     Show this help message");
+    process.exit(0);
+  }
+
+  importSlackData({ publicOnly }).catch(console.error);
 }

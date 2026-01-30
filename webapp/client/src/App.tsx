@@ -266,6 +266,7 @@ export default function App() {
   const [periodType, setPeriodType] = useState<PeriodType>(urlParams.type);
   const [periods, setPeriods] = useState<Period[]>([]);
   const [selectedPeriod, setSelectedPeriod] = useState<PeriodWithImages | null>(null);
+  const [pendingPeriodId, setPendingPeriodId] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -326,11 +327,12 @@ export default function App() {
     return () => main.removeEventListener("scroll", handleScroll);
   }, []);
 
-  // Update thumb position based on selected period and scroll progress
+  // Update thumb position based on selected/pending period and scroll progress
+  const activePeriodId = pendingPeriodId ?? selectedPeriod?.id;
   useEffect(() => {
-    if (!selectedPeriod || !sidebarRef.current) return;
+    if (!activePeriodId || !sidebarRef.current) return;
 
-    const periodButton = periodRefs.current.get(selectedPeriod.id);
+    const periodButton = periodRefs.current.get(activePeriodId);
     if (!periodButton) return;
 
     const sidebarRect = sidebarRef.current.getBoundingClientRect();
@@ -343,8 +345,8 @@ export default function App() {
     // Check if content is fully visible (no scroll needed)
     const noScrollNeeded = main && main.scrollHeight <= main.clientHeight;
 
-    if (noScrollNeeded) {
-      // Full height thumb when no scrolling needed
+    // When transitioning to new period, show full height thumb at new position
+    if (isTransitioning || noScrollNeeded) {
       setThumbPosition({
         top: baseTop,
         height: labelHeight,
@@ -362,13 +364,18 @@ export default function App() {
         height: newHeight,
       });
     }
-  }, [selectedPeriod, scrollProgress, periods]);
+  }, [activePeriodId, scrollProgress, periods, isTransitioning]);
 
   const loadPeriodById = useCallback(async (id: number) => {
+    // Update thumb position immediately
+    setPendingPeriodId(id);
+    setScrollProgress(1); // Reset to full height thumb
+    
     // Check cache first - if we have prefetched data, use it immediately
     const cached = periodCache.current.get(id);
     if (cached?.prefetchedTopMessages) {
       setSelectedPeriod(cached);
+      setPendingPeriodId(null);
       return;
     }
 
@@ -389,6 +396,7 @@ export default function App() {
     } catch (e) {
       setError("Failed to load period details");
     } finally {
+      setPendingPeriodId(null);
       setIsTransitioning(false);
       setLoading(false);
     }
@@ -555,6 +563,10 @@ export default function App() {
   async function selectPeriod(period: Period) {
     setUrlParams(periodType, period.id);
     
+    // Update thumb position immediately
+    setPendingPeriodId(period.id);
+    setScrollProgress(1); // Reset to full height thumb
+    
     // Scroll main pane to top
     mainRef.current?.scrollTo({ top: 0 });
     
@@ -562,6 +574,7 @@ export default function App() {
     const cached = periodCache.current.get(period.id);
     if (cached?.prefetchedTopMessages) {
       setSelectedPeriod(cached);
+      setPendingPeriodId(null);
       return;
     }
 
@@ -582,6 +595,7 @@ export default function App() {
     } catch (e) {
       setError("Failed to load period details");
     } finally {
+      setPendingPeriodId(null);
       setIsTransitioning(false);
       setLoading(false);
     }

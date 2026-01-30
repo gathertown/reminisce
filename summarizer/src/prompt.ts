@@ -52,8 +52,9 @@ Only include images that genuinely enhance understanding—don't add images just
 ## Important Guidelines
 - **Do not include any preamble or meta-commentary** like "Now I will summarize" or "Here is the summary" - just output the summary directly
 - **Avoid explicitly mentioning "All Hands" or "the All Hands presentation"** in the prose. If something was announced, just state what happened and cite it—the citation provides the source.
-- **Never hallucinate or guess people's names.** Look up Slack user IDs in the users table first.
-- Include specific names, numbers, dates, and direct quotes when relevant
+- **CRITICAL: Never hallucinate or invent people's names.** If you see a Slack user ID like "U01234ABC", you MUST query the users table to get the real name. If you cannot find a name, use a description like "a team member" or "an engineer" instead of guessing. Do NOT make up plausible-sounding names.
+- **Verify all names before including them.** Query: \`sqlite3 "${DB_PATH}" "SELECT real_name, display_name FROM users WHERE id = 'USER_ID'"\`
+- Include specific names, numbers, dates, and direct quotes when relevant—but only names you have verified from the database
 `;
 
 export const SUMMARY_PROMPT_TEMPLATE = `You are analyzing a Slack export from ${COMPANY.name} (${COMPANY.description}).

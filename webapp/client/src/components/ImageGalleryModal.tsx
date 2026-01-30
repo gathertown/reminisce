@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import type { ImageRecord, EmojiMap } from "../api";
 import { getImageProxyUrl, fetchEmoji } from "../api";
-import EmojiDisplay from "./EmojiDisplay";
+import { getSlackMessageUrl } from "../company";
+import MessageCard from "./MessageCard";
 
 interface Props {
   images: ImageRecord[];
@@ -124,23 +125,33 @@ export default function ImageGalleryModal({ images, isOpen, onClose, initialImag
             ›
           </button>
         )}
-        <div style={styles.lightboxInfoContainer}>
-          {selectedImage.reactions && selectedImage.reactions.length > 0 && (
-            <div style={styles.lightboxReactions}>
-              {selectedImage.reactions.slice(0, 10).map((r) => (
-                <span key={r.emoji} style={styles.reaction}>
-                  <EmojiDisplay name={r.emoji} emojiMap={emojiMap} size={18} />
-                  <span style={styles.reactionCount}>{r.count}</span>
-                </span>
-              ))}
+        {selectedImage.message_text && (
+          <div style={styles.lightboxInfoContainer} onClick={(e) => e.stopPropagation()}>
+            <div style={styles.messageCardWrapper}>
+              <MessageCard
+                msg={{
+                  text: selectedImage.message_text,
+                  display_name: selectedImage.user_display_name,
+                  real_name: selectedImage.user_real_name,
+                  image_url: selectedImage.user_image_url,
+                  channel_id: selectedImage.channel,
+                  reactions: selectedImage.reactions,
+                }}
+                users={{}}
+                emojiMap={emojiMap}
+                onNavigate={() => {
+                  if (selectedImage.channel && selectedImage.message_ts) {
+                    window.open(getSlackMessageUrl(selectedImage.channel, selectedImage.message_ts), "_blank");
+                  }
+                }}
+                compact
+              />
             </div>
-          )}
-          {selectedImage.caption && <span style={styles.caption}>{selectedImage.caption}</span>}
-          <span style={styles.imageCounter}>
-            {selectedImage.filename && <span>{selectedImage.filename} </span>}
-            {selectedIndex! + 1}/{images.length}
-          </span>
-        </div>
+          </div>
+        )}
+        <span style={styles.imageCounter}>
+          {selectedIndex! + 1}/{images.length}
+        </span>
         <button
           style={styles.lightboxClose}
           onClick={onClose}
@@ -357,7 +368,16 @@ const styles: { [key: string]: React.CSSProperties } = {
     transition: "background 0.15s",
   },
   imageCounter: {
+    position: "absolute" as const,
+    bottom: "24px",
+    right: "24px",
+    color: "#fff",
+    fontSize: "14px",
     opacity: 0.7,
+  },
+  messageCardWrapper: {
+    maxWidth: "500px",
+    width: "100%",
   },
   lightboxReactions: {
     display: "flex",

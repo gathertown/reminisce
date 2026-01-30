@@ -21,6 +21,11 @@ export interface ImageRecord {
   caption: string | null;
   reaction_count?: number;
   reactions?: Array<{ emoji: string; count: number }>;
+  message_text?: string | null;
+  message_user_id?: string | null;
+  user_real_name?: string | null;
+  user_display_name?: string | null;
+  user_image_url?: string | null;
 }
 
 export interface PeriodWithImages extends Period {

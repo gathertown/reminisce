@@ -78,15 +78,21 @@ app.get("/api/periods/:id", (c) => {
       SELECT
         pi.*,
         m.id as message_id,
+        m.text as message_text,
+        m.user_id as message_user_id,
+        u.real_name as user_real_name,
+        u.display_name as user_display_name,
+        u.image_url as user_image_url,
         COUNT(r.id) as reaction_count
       FROM period_images pi
       LEFT JOIN messages m ON m.channel_id = pi.channel AND m.ts = pi.message_ts
+      LEFT JOIN users u ON u.id = m.user_id
       LEFT JOIN reactions r ON r.message_id = m.id
       WHERE pi.period_id = ?
       GROUP BY pi.id
       ORDER BY reaction_count DESC
     `)
-    .all(id) as (ImageRecord & { message_id: number | null; reaction_count: number })[];
+    .all(id) as (ImageRecord & { message_id: number | null; message_text: string | null; message_user_id: string | null; user_real_name: string | null; user_display_name: string | null; user_image_url: string | null; reaction_count: number })[];
 
   // Get reactions for all images in one query
   const messageIds = images.map((img) => img.message_id).filter((id) => id !== null);
@@ -110,10 +116,15 @@ app.get("/api/periods/:id", (c) => {
     }
   }
 
-  // Attach reactions to images
+  // Attach reactions and message text to images
   const imagesWithReactions = images.map((img) => ({
     ...img,
     reactions: img.message_id ? reactionsMap.get(img.message_id) || [] : [],
+    message_text: img.message_text,
+    message_user_id: img.message_user_id,
+    user_real_name: img.user_real_name,
+    user_display_name: img.user_display_name,
+    user_image_url: img.user_image_url,
   }));
 
   db.close();

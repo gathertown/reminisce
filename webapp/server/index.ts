@@ -285,21 +285,30 @@ app.get("/api/periods/:id/top-messages", (c) => {
     reaction_count: number;
   }>;
 
-  // Get reactions for each message
-  const result = messages.map((msg) => {
+  // Get reactions for all messages in one query
+  const messageIds = messages.map((msg) => msg.id);
+  const reactionsMap = new Map<number, Array<{ emoji: string; count: number }>>();
+  
+  if (messageIds.length > 0) {
     const reactions = db.prepare(`
-      SELECT emoji, COUNT(*) as count
+      SELECT message_id, emoji, COUNT(*) as count
       FROM reactions
-      WHERE message_id = ?
-      GROUP BY emoji
-      ORDER BY count DESC
-    `).all(msg.id) as Array<{ emoji: string; count: number }>;
+      WHERE message_id IN (${messageIds.map(() => '?').join(',')})
+      GROUP BY message_id, emoji
+      ORDER BY message_id, count DESC
+    `).all(...messageIds) as Array<{ message_id: number; emoji: string; count: number }>;
+    
+    for (const r of reactions) {
+      const list = reactionsMap.get(r.message_id) || [];
+      list.push({ emoji: r.emoji, count: r.count });
+      reactionsMap.set(r.message_id, list);
+    }
+  }
 
-    return {
-      ...msg,
-      reactions,
-    };
-  });
+  const result = messages.map((msg) => ({
+    ...msg,
+    reactions: reactionsMap.get(msg.id) || [],
+  }));
 
   // Get all users for mention resolution
   const users = db.prepare(`
@@ -506,21 +515,30 @@ app.get("/api/search", (c) => {
     reaction_count: number;
   }>;
 
-  // Get reactions for each message
-  const result = messages.map((msg) => {
+  // Get reactions for all messages in one query
+  const searchMessageIds = messages.map((msg) => msg.id);
+  const searchReactionsMap = new Map<number, Array<{ emoji: string; count: number }>>();
+  
+  if (searchMessageIds.length > 0) {
     const reactions = db.prepare(`
-      SELECT emoji, COUNT(*) as count
+      SELECT message_id, emoji, COUNT(*) as count
       FROM reactions
-      WHERE message_id = ?
-      GROUP BY emoji
-      ORDER BY count DESC
-    `).all(msg.id) as Array<{ emoji: string; count: number }>;
+      WHERE message_id IN (${searchMessageIds.map(() => '?').join(',')})
+      GROUP BY message_id, emoji
+      ORDER BY message_id, count DESC
+    `).all(...searchMessageIds) as Array<{ message_id: number; emoji: string; count: number }>;
+    
+    for (const r of reactions) {
+      const list = searchReactionsMap.get(r.message_id) || [];
+      list.push({ emoji: r.emoji, count: r.count });
+      searchReactionsMap.set(r.message_id, list);
+    }
+  }
 
-    return {
-      ...msg,
-      reactions,
-    };
-  });
+  const result = messages.map((msg) => ({
+    ...msg,
+    reactions: searchReactionsMap.get(msg.id) || [],
+  }));
 
   // Get all users for mention resolution
   const users = db.prepare(`

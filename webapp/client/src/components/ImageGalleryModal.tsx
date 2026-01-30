@@ -411,6 +411,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     opacity: 0.7,
   },
   messageCardWrapper: {
+    minWidth: "400px",
     maxWidth: "500px",
     width: "100%",
   },

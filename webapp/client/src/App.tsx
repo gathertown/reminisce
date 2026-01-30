@@ -410,7 +410,7 @@ export default function App() {
       // Fetch period and top messages in parallel
       const [periodData, topMessagesData] = await Promise.all([
         cached || fetchPeriod(id),
-        fetchTopMessages(id, 10),
+        fetchTopMessages(id, 5),
       ]);
       
       if (loadIdRef.current !== thisLoadId) return; // Cancelled
@@ -565,7 +565,7 @@ export default function App() {
         batch.map((p) =>
           Promise.all([
             fetchPeriod(p.id),
-            fetchTopMessages(p.id, 10),
+            fetchTopMessages(p.id, 5),
           ])
             .then(([periodData, topMessagesData]) => {
               const fullData: PeriodWithImages = {
@@ -631,7 +631,7 @@ export default function App() {
       // Fetch period and top messages in parallel
       const [periodData, topMessagesData] = await Promise.all([
         cached || fetchPeriod(period.id),
-        fetchTopMessages(period.id, 10),
+        fetchTopMessages(period.id, 5),
       ]);
       
       if (loadIdRef.current !== thisLoadId) return; // Cancelled

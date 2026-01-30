@@ -44,8 +44,12 @@ export default function TopMessages({ periodId, fullWidth = false, prefetchedDat
 
   // Fetch messages when sort changes (or if no prefetched data)
   useEffect(() => {
-    // Skip if we have prefetched data and sort is still default
-    if (prefetchedData && sortBy === "reactions") return;
+    // Use prefetched data for default reactions sort
+    if (prefetchedData && sortBy === "reactions") {
+      setMessages(prefetchedData.messages);
+      setUsers(prefetchedData.users);
+      return;
+    }
     
     setLoading(true);
     fetchTopMessages(periodId, 5, sortBy)

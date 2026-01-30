@@ -107,9 +107,9 @@ export default function MessageCard({ msg, users, emojiMap, onNavigate, compact 
           }} />
         )}
       </div>
-      {(reactions.length > 0 || (msg.reply_count && msg.reply_count > 0)) && (
+      {(reactions.length > 0 || (msg.reply_count != null && msg.reply_count > 0)) && (
         <div style={styles.reactions}>
-          {msg.reply_count && msg.reply_count > 0 && (
+          {msg.reply_count != null && msg.reply_count > 0 && (
             <span style={styles.replyCount}>
               {msg.reply_count} {msg.reply_count === 1 ? "reply" : "replies"}
             </span>

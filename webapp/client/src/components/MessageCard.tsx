@@ -25,9 +25,10 @@ interface Props {
   expanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
   maxExpandedHeight?: number | "none";
+  messageId?: number;
 }
 
-export default function MessageCard({ msg, users, emojiMap, onNavigate, compact = false, expanded, onExpandedChange, maxExpandedHeight = "none" }: Props) {
+export default function MessageCard({ msg, users, emojiMap, onNavigate, compact = false, expanded, onExpandedChange, maxExpandedHeight = "none", messageId }: Props) {
   const contentRef = useRef<HTMLDivElement>(null);
   const [isOverflowing, setIsOverflowing] = useState(false);
   const [internalExpanded, setInternalExpanded] = useState(false);
@@ -65,6 +66,7 @@ export default function MessageCard({ msg, users, emojiMap, onNavigate, compact 
     <div
       style={{ ...styles.message, position: "relative" as const }}
       className={isClickable ? "slack-message-card" : ""}
+      data-message-id={messageId}
       onClick={handleClick}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}

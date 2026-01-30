@@ -28,18 +28,21 @@ export default function TopMessages({ periodId, fullWidth = false, prefetchedDat
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-  // Collapse expanded message when clicking outside
+  // Collapse expanded message when clicking outside the expanded card
   useEffect(() => {
     if (expandedMessageId === null) return;
     
     const handleClick = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      const target = e.target as HTMLElement;
+      // Check if click is inside the expanded message card
+      const expandedCard = containerRef.current?.querySelector(`[data-message-id="${expandedMessageId}"]`);
+      if (expandedCard && !expandedCard.contains(target)) {
         setExpandedMessageId(null);
       }
     };
     
-    document.addEventListener("click", handleClick);
-    return () => document.removeEventListener("click", handleClick);
+    document.addEventListener("click", handleClick, true);
+    return () => document.removeEventListener("click", handleClick, true);
   }, [expandedMessageId]);
 
   // Reset state when prefetched data changes (new period loaded)
@@ -121,6 +124,7 @@ export default function TopMessages({ periodId, fullWidth = false, prefetchedDat
             onNavigate={() => window.open(getSlackMessageUrl(msg.channel_id, msg.ts), "_blank")}
             expanded={expandedMessageId === msg.id}
             onExpandedChange={(expanded) => setExpandedMessageId(expanded ? msg.id : null)}
+            messageId={msg.id}
           />
         ))}
       </div>

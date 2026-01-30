@@ -413,6 +413,24 @@ export default function App() {
     }
   }, [periods, selectedPeriod, loadPeriodById]);
 
+  // Scroll the active period label into view (centered) on initial page load only
+  const initialScrollDone = useRef(false);
+  useEffect(() => {
+    if (!selectedPeriod || !sidebarRef.current || initialScrollDone.current) return;
+    
+    const periodButton = periodRefs.current.get(selectedPeriod.id);
+    if (!periodButton) return;
+    
+    // Use a small delay to ensure the DOM is ready
+    requestAnimationFrame(() => {
+      periodButton.scrollIntoView({
+        behavior: "instant",
+        block: "center",
+      });
+      initialScrollDone.current = true;
+    });
+  }, [selectedPeriod?.id]);
+
   useEffect(() => {
     const handlePopState = () => {
       const { type, id } = getUrlParams();

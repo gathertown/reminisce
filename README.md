@@ -225,6 +225,56 @@ bun run import-docs --dry-run --folder 1abc123
 
 Documents are stored with both markdown and plain text content, plus word count.
 
+## Refining Summaries
+
+After initial generation, summaries can be refined using Google Slides content and cross-summary editing.
+
+### Align Summaries with Presentations
+
+Aligns existing summaries with Google Slides presentations (e.g., All Hands) to ensure company-wide priorities are reflected.
+
+```bash
+cd summarizer
+
+# Align a single month
+bun run align-summaries --start 2022-01-01
+
+# Align a date range
+bun run align-summaries --start 2022-01-01 --end 2022-12-31
+
+# Preview changes without saving
+bun run align-summaries --start 2022-01-01 --preview
+
+# Show what would be processed
+bun run align-summaries --start 2022-01-01 --dry-run
+
+# Use Amp instead of Claude
+bun run align-summaries --start 2022-01-01 --provider amp
+```
+
+**Cost estimate:** ~$0.20-0.50 per month (depends on number of slides)
+
+### Edit Summaries for Cohesion
+
+Reviews multiple summaries together for narrative consistency, repetitive language, and factual errors.
+
+```bash
+cd summarizer
+
+# Review all monthly summaries
+bun run edit-summaries
+
+# Filter by date range
+bun run edit-summaries --start 2022-01-01 --end 2022-12-31
+
+# Use Amp instead of Claude
+bun run edit-summaries --provider amp
+```
+
+The editor outputs issues to fix but doesn't modify the database directly. Review the output in `data/logs/editor-*.log` and apply fixes manually or with scripts.
+
+**Cost estimate:** ~$0.50-1.00 per review session (depends on number of summaries)
+
 ### Step 5: Refresh Images (Optional)
 
 If you need to update the image pool for periods without re-running image selection:
@@ -244,7 +294,10 @@ bun run summarize --refresh-images --type month
 | Titles | $0.01-0.02/title | ~$1-2 |
 | Describe Images | $0.001/image | ~$80 (80k images) |
 | Select Images | $0.10-0.30/period | ~$10-20 |
-| **Total** | | **~$160-230** |
+| Describe Slides | $0.002/slide | ~$10-20 |
+| Align Summaries | $0.20-0.50/month | ~$15-35 |
+| Edit Summaries | $0.50-1.00/session | ~$5-10 |
+| **Total** | | **~$190-305** |
 
 ## Adapting for Another Company
 

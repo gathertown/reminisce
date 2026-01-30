@@ -34,6 +34,7 @@ export default function MessageCard({ msg, users, emojiMap, onNavigate, compact 
   const [internalExpanded, setInternalExpanded] = useState(false);
   const isExpanded = expanded ?? internalExpanded;
   const [isHovered, setIsHovered] = useState(false);
+  const [justExpanded, setJustExpanded] = useState(false);
 
   const maxHeight = compact ? 100 : MAX_MESSAGE_HEIGHT;
 
@@ -53,6 +54,7 @@ export default function MessageCard({ msg, users, emojiMap, onNavigate, compact 
       e.stopPropagation();
       setInternalExpanded(true);
       onExpandedChange?.(true);
+      setJustExpanded(true);
     } else {
       onNavigate();
     }
@@ -60,6 +62,7 @@ export default function MessageCard({ msg, users, emojiMap, onNavigate, compact 
 
   const showGradient = isOverflowing && !isExpanded;
   const isClickable = !isOverflowing || isExpanded;
+  const showOpenLabel = isClickable && isHovered && !justExpanded;
   const reactions = msg.reactions || [];
 
   return (
@@ -69,9 +72,9 @@ export default function MessageCard({ msg, users, emojiMap, onNavigate, compact 
       data-message-id={messageId}
       onClick={handleClick}
       onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
+      onMouseLeave={() => { setIsHovered(false); setJustExpanded(false); }}
     >
-      {isClickable && isHovered && (
+      {showOpenLabel && (
         <div style={styles.clickToOpenLabel}>Open in Slack</div>
       )}
       <div style={styles.messageHeader}>

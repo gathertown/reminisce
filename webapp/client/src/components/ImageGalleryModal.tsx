@@ -168,7 +168,11 @@ export default function ImageGalleryModal({ images, isOpen, onClose, initialImag
         {(selectedImage.user_display_name || selectedImage.user_real_name || selectedImage.channel) && (
           <div
             style={styles.lightboxInfoContainer}
-            onClick={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              if (!messageExpanded) {
+                e.stopPropagation();
+              }
+            }}
           >
             <div style={styles.messageCardWrapper}>
               <MessageCard

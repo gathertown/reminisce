@@ -429,8 +429,6 @@ const styles: { [key: string]: React.CSSProperties } = {
   messageCardWrapper: {
     minWidth: "400px",
     maxWidth: "500px",
-    maxHeight: "40vh",
-    overflowY: "auto",
     width: "100%",
   },
   lightboxReactions: {

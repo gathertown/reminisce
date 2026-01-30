@@ -156,7 +156,7 @@ export default function ImageGalleryModal({ images, isOpen, onClose, initialImag
             ›
           </button>
         )}
-        {selectedImage.message_text && (
+        {(selectedImage.user_display_name || selectedImage.user_real_name || selectedImage.channel) && (
           <div
             style={styles.lightboxInfoContainer}
             onClick={(e) => e.stopPropagation()}
@@ -165,7 +165,7 @@ export default function ImageGalleryModal({ images, isOpen, onClose, initialImag
               <MessageCard
                 key={selectedImage.id}
                 msg={{
-                  text: selectedImage.message_text,
+                  text: selectedImage.message_text || "",
                   display_name: selectedImage.user_display_name,
                   real_name: selectedImage.user_real_name,
                   image_url: selectedImage.user_image_url,

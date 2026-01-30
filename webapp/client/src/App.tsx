@@ -807,6 +807,7 @@ export default function App() {
                       setGalleryImageId(imageId);
                       setUrlParams(periodType, selectedPeriod.id, imageId);
                     }}
+                    users={selectedPeriod.users}
                   />
 
                   {rest && (

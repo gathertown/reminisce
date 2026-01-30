@@ -127,9 +127,38 @@ app.get("/api/periods/:id", (c) => {
     user_image_url: img.user_image_url,
   }));
 
+  // Extract user IDs mentioned in image message texts
+  const mentionedUserIds = new Set<string>();
+  for (const img of imagesWithReactions) {
+    if (img.message_text) {
+      const matches = img.message_text.matchAll(/<@(U[A-Z0-9]+)>/g);
+      for (const m of matches) {
+        mentionedUserIds.add(m[1]);
+      }
+    }
+  }
+
+  // Fetch mentioned users
+  const usersMap: Record<string, { name: string; image_url?: string }> = {};
+  if (mentionedUserIds.size > 0) {
+    const userIds = Array.from(mentionedUserIds);
+    const users = db
+      .prepare(
+        `SELECT id, real_name, display_name, image_url FROM users WHERE id IN (${userIds.map(() => '?').join(',')})`
+      )
+      .all(...userIds) as Array<{ id: string; real_name: string | null; display_name: string | null; image_url: string | null }>;
+    
+    for (const u of users) {
+      usersMap[u.id] = {
+        name: u.display_name || u.real_name || u.id,
+        image_url: u.image_url || undefined,
+      };
+    }
+  }
+
   db.close();
 
-  return c.json({ ...period, images: imagesWithReactions });
+  return c.json({ ...period, images: imagesWithReactions, users: usersMap });
 });
 
 // Proxy Slack files with authentication (by URL)

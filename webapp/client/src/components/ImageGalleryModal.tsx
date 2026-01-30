@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import type { ImageRecord, EmojiMap } from "../api";
+import type { ImageRecord, EmojiMap, UsersMap } from "../api";
 import { getImageProxyUrl, fetchEmoji } from "../api";
 import { getSlackMessageUrl } from "../company";
 import MessageCard from "./MessageCard";
@@ -10,9 +10,10 @@ interface Props {
   onClose: () => void;
   initialImageId?: number | null;
   onImageChange?: (imageId: number | null) => void;
+  users?: UsersMap;
 }
 
-export default function ImageGalleryModal({ images, isOpen, onClose, initialImageId, onImageChange }: Props) {
+export default function ImageGalleryModal({ images, isOpen, onClose, initialImageId, onImageChange, users = {} }: Props) {
   const [visibleCount, setVisibleCount] = useState(24);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [isTransitioning, setIsTransitioning] = useState(false);
@@ -171,7 +172,7 @@ export default function ImageGalleryModal({ images, isOpen, onClose, initialImag
                   channel_id: selectedImage.channel,
                   reactions: selectedImage.reactions,
                 }}
-                users={{}}
+                users={users}
                 emojiMap={emojiMap}
                 onNavigate={() => {
                   if (selectedImage.channel && selectedImage.message_ts) {

@@ -30,6 +30,8 @@ export interface ImageRecord {
 
 export interface PeriodWithImages extends Period {
   images: ImageRecord[];
+  // Users mentioned in image message texts
+  users?: UsersMap;
   // Pre-fetched top messages data for coordinated loading
   prefetchedTopMessages?: TopMessagesResponse;
 }

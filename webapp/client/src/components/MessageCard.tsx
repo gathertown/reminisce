@@ -63,12 +63,15 @@ export default function MessageCard({ msg, users, emojiMap, onNavigate, compact 
 
   return (
     <div
-      style={styles.message}
+      style={{ ...styles.message, position: "relative" as const }}
       className={isClickable ? "slack-message-card" : ""}
       onClick={handleClick}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
+      {isClickable && isHovered && (
+        <div style={styles.clickToOpenLabel}>Open in Slack</div>
+      )}
       <div style={styles.messageHeader}>
         <img
           src={msg.image_url || "https://ca.slack-edge.com/T017NA5LEV9-USLACKBOT-sv41d8cd98f0-48"}
@@ -141,6 +144,21 @@ const styles: { [key: string]: React.CSSProperties } = {
     breakInside: "avoid" as const,
     marginBottom: "16px",
     cursor: "pointer",
+  },
+  clickToOpenLabel: {
+    position: "absolute",
+    top: "50%",
+    left: "50%",
+    transform: "translate(-50%, -50%)",
+    background: "rgba(0, 0, 0, 0.75)",
+    color: "#fff",
+    padding: "8px 16px",
+    borderRadius: "4px",
+    fontSize: "13px",
+    fontFamily: '"Inter", sans-serif',
+    fontWeight: 500,
+    pointerEvents: "none",
+    zIndex: 10,
   },
   messageHeader: {
     display: "flex",

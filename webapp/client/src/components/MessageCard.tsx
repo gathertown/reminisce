@@ -93,7 +93,7 @@ export default function MessageCard({ msg, users, emojiMap, onNavigate, compact 
         style={{
           ...styles.messageTextWrapper,
           maxHeight: isExpanded ? (maxExpandedHeight === "none" ? "none" : `${maxExpandedHeight}px`) : `${maxHeight}px`,
-          overflowY: isExpanded && maxExpandedHeight !== "none" ? "auto" : "hidden",
+          overflowY: isExpanded && maxExpandedHeight !== "none" ? "scroll" : "hidden",
         }}
       >
         <div ref={contentRef} style={styles.messageText}>

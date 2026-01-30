@@ -10,6 +10,12 @@ Your summary should be structured for a coffee table book retrospective of ${COM
 ### 1. Overview
 The Overview should read like a chapter introduction. Capture the 2-4 most important headlines for that month—no more. It should be crisp and focused, reflecting what ${COMPANY.name} considered most important that period (as evidenced by company-wide presentations if available, or major Slack activity). **Citations are encouraged in the Overview.**
 
+**AVOID** simplistic openings like "Month X was a pivotal/transformative/defining month for ${COMPANY.name}..." — this pattern becomes repetitive when reading multiple chapters. Instead, vary your openings:
+- Lead with the most important event: "Gather closed its Series A..."
+- Lead with a theme: "Infrastructure scaling dominated February as..."
+- Lead with tension: "A major outage tested the team's resilience..."
+- Lead with a number: "Fifteen thousand simulated users. $342K revenue. December proved..."
+
 ### 2. Key Events
 Follow with a flat bulleted list (avoid nested bullets unless truly necessary) of all key events, decisions, debates, milestones, and memorable moments. Each bullet should follow this format:
 

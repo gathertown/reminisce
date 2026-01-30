@@ -9,11 +9,13 @@ interface Props {
   isOpen: boolean;
   onClose: () => void;
   initialImageId?: number | null;
+  onImageChange?: (imageId: number | null) => void;
 }
 
-export default function ImageGalleryModal({ images, isOpen, onClose, initialImageId }: Props) {
+export default function ImageGalleryModal({ images, isOpen, onClose, initialImageId, onImageChange }: Props) {
   const [visibleCount, setVisibleCount] = useState(24);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const [isTransitioning, setIsTransitioning] = useState(false);
   const [emojiMap, setEmojiMap] = useState<EmojiMap>({});
   const contentRef = useRef<HTMLDivElement>(null);
 
@@ -23,17 +25,41 @@ export default function ImageGalleryModal({ images, isOpen, onClose, initialImag
     fetchEmoji().then(setEmojiMap);
   }, []);
 
-  const goToPrevious = useCallback(() => {
-    if (selectedIndex !== null && selectedIndex > 0) {
-      setSelectedIndex(selectedIndex - 1);
-    }
-  }, [selectedIndex]);
+  const preloadImage = useCallback((index: number): Promise<void> => {
+    return new Promise((resolve) => {
+      const img = images[index];
+      if (!img) {
+        resolve();
+        return;
+      }
+      const image = new Image();
+      image.onload = () => resolve();
+      image.onerror = () => resolve();
+      image.src = getImageProxyUrl(img.slack_url);
+    });
+  }, [images]);
 
-  const goToNext = useCallback(() => {
-    if (selectedIndex !== null && selectedIndex < images.length - 1) {
-      setSelectedIndex(selectedIndex + 1);
+  const goToPrevious = useCallback(async () => {
+    if (selectedIndex !== null && selectedIndex > 0) {
+      const newIndex = selectedIndex - 1;
+      setIsTransitioning(true);
+      await preloadImage(newIndex);
+      setSelectedIndex(newIndex);
+      onImageChange?.(images[newIndex]?.id ?? null);
+      setIsTransitioning(false);
     }
-  }, [selectedIndex, images.length]);
+  }, [selectedIndex, preloadImage, images, onImageChange]);
+
+  const goToNext = useCallback(async () => {
+    if (selectedIndex !== null && selectedIndex < images.length - 1) {
+      const newIndex = selectedIndex + 1;
+      setIsTransitioning(true);
+      await preloadImage(newIndex);
+      setSelectedIndex(newIndex);
+      onImageChange?.(images[newIndex]?.id ?? null);
+      setIsTransitioning(false);
+    }
+  }, [selectedIndex, images, preloadImage, onImageChange]);
 
   // Keyboard navigation
   useEffect(() => {
@@ -114,7 +140,11 @@ export default function ImageGalleryModal({ images, isOpen, onClose, initialImag
         <img
           src={getImageProxyUrl(selectedImage.slack_url)}
           alt={selectedImage.filename || "Image"}
-          style={styles.lightboxImage}
+          style={{
+            ...styles.lightboxImage,
+            opacity: isTransitioning ? 0.4 : 1,
+            transition: "opacity 0.15s ease-out",
+          }}
           onClick={(e) => e.stopPropagation()}
         />
         {selectedIndex !== null && selectedIndex < images.length - 1 && (
@@ -126,9 +156,13 @@ export default function ImageGalleryModal({ images, isOpen, onClose, initialImag
           </button>
         )}
         {selectedImage.message_text && (
-          <div style={styles.lightboxInfoContainer} onClick={(e) => e.stopPropagation()}>
+          <div
+            style={styles.lightboxInfoContainer}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div style={styles.messageCardWrapper}>
               <MessageCard
+                key={selectedImage.id}
                 msg={{
                   text: selectedImage.message_text,
                   display_name: selectedImage.user_display_name,

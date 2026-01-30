@@ -9,17 +9,19 @@ import "./markdown.css";
 type PeriodType = "week" | "month" | "quarter";
 type PeriodCache = Map<number, PeriodWithImages>;
 
-function getUrlParams(): { type: PeriodType; id: number | null } {
+function getUrlParams(): { type: PeriodType; id: number | null; imageId: number | null } {
   const params = new URLSearchParams(window.location.search);
   const type = (params.get("type") as PeriodType) || "month";
   const id = params.get("id") ? parseInt(params.get("id")!) : null;
-  return { type, id };
+  const imageId = params.get("image") ? parseInt(params.get("image")!) : null;
+  return { type, id, imageId };
 }
 
-function setUrlParams(type: PeriodType, id: number | null) {
+function setUrlParams(type: PeriodType, id: number | null, imageId?: number | null) {
   const params = new URLSearchParams();
   params.set("type", type);
   if (id) params.set("id", id.toString());
+  if (imageId) params.set("image", imageId.toString());
   const newUrl = `${window.location.pathname}?${params.toString()}`;
   window.history.pushState({}, "", newUrl);
 }
@@ -285,7 +287,7 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [galleryImageId, setGalleryImageId] = useState<number | null>(null);
+  const [galleryImageId, setGalleryImageId] = useState<number | null>(urlParams.imageId);
   const [titleText, setTitleText] = useState("Reminisce");
   const [scrollProgress, setScrollProgress] = useState(0);
   const [thumbPosition, setThumbPosition] = useState({ top: 100, height: 28 });
@@ -482,8 +484,9 @@ export default function App() {
 
   useEffect(() => {
     const handlePopState = () => {
-      const { type, id } = getUrlParams();
+      const { type, id, imageId } = getUrlParams();
       setPeriodType(type);
+      setGalleryImageId(imageId);
       if (id) {
         loadPeriodById(id);
       } else {
@@ -755,7 +758,10 @@ export default function App() {
                       period={selectedPeriod}
                       overview={overview}
                       images={images}
-                      onImageClick={setGalleryImageId}
+                      onImageClick={(imageId) => {
+                        setGalleryImageId(imageId);
+                        setUrlParams(periodType, selectedPeriod.id, imageId);
+                      }}
                       periodId={selectedPeriod.id}
                       prefetchedTopMessages={selectedPeriod.prefetchedTopMessages}
                     />
@@ -766,7 +772,10 @@ export default function App() {
                       period={selectedPeriod}
                       overview={overview}
                       images={images}
-                      onImageClick={setGalleryImageId}
+                      onImageClick={(imageId) => {
+                        setGalleryImageId(imageId);
+                        setUrlParams(periodType, selectedPeriod.id, imageId);
+                      }}
                       periodId={selectedPeriod.id}
                       prefetchedTopMessages={selectedPeriod.prefetchedTopMessages}
                     />
@@ -777,7 +786,10 @@ export default function App() {
                       period={selectedPeriod}
                       overview={overview}
                       images={images}
-                      onImageClick={setGalleryImageId}
+                      onImageClick={(imageId) => {
+                        setGalleryImageId(imageId);
+                        setUrlParams(periodType, selectedPeriod.id, imageId);
+                      }}
                       periodId={selectedPeriod.id}
                       prefetchedTopMessages={selectedPeriod.prefetchedTopMessages}
                     />
@@ -786,8 +798,15 @@ export default function App() {
                   <ImageGalleryModal
                     images={getPrioritizedImages(selectedPeriod.images)}
                     isOpen={galleryImageId !== null}
-                    onClose={() => setGalleryImageId(null)}
+                    onClose={() => {
+                      setGalleryImageId(null);
+                      setUrlParams(periodType, selectedPeriod.id, null);
+                    }}
                     initialImageId={galleryImageId}
+                    onImageChange={(imageId) => {
+                      setGalleryImageId(imageId);
+                      setUrlParams(periodType, selectedPeriod.id, imageId);
+                    }}
                   />
 
                   {rest && (

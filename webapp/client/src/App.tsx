@@ -692,7 +692,7 @@ export default function App() {
               const { overview, rest } = splitSummary(selectedPeriod.summary || "");
 
               return (
-                <article style={{ ...styles.article, opacity: isTransitioning ? 0 : 1, transition: "opacity 0.2s ease-out" }}>
+                <article style={{ ...styles.article, opacity: isTransitioning ? 0.4 : 1, transition: "opacity 0.2s ease-out" }}>
                   {layout === 1 && (
                     <Layout1
                       key={selectedPeriod.id}

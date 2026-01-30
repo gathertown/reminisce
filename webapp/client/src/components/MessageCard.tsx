@@ -66,7 +66,7 @@ export default function MessageCard({ msg, users, emojiMap, onNavigate, compact 
 
   return (
     <div
-      style={{ ...styles.message, position: "relative" as const, cursor: isClickable ? "pointer" : "default" }}
+      style={{ ...styles.message, position: "relative" as const, cursor: isClickable || (isOverflowing && !isExpanded) ? "pointer" : "default" }}
       className={isClickable ? "slack-message-card" : ""}
       data-message-id={messageId}
       onClick={handleClick}

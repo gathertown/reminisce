@@ -184,6 +184,7 @@ export default function ImageGalleryModal({ images, isOpen, onClose, initialImag
                   real_name: selectedImage.user_real_name,
                   image_url: selectedImage.user_image_url,
                   channel_id: selectedImage.channel,
+                  date: selectedImage.message_date,
                   reactions: selectedImage.reactions,
                 }}
                 users={users}

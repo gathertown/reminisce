@@ -22,6 +22,7 @@ export interface ImageRecord {
   reaction_count?: number;
   reactions?: Array<{ emoji: string; count: number }>;
   message_text?: string | null;
+  message_date?: string | null;
   message_user_id?: string | null;
   user_real_name?: string | null;
   user_display_name?: string | null;

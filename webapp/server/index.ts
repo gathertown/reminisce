@@ -79,6 +79,7 @@ app.get("/api/periods/:id", (c) => {
         pi.*,
         m.id as message_id,
         m.text as message_text,
+        m.date as message_date,
         m.user_id as message_user_id,
         u.real_name as user_real_name,
         u.display_name as user_display_name,
@@ -92,7 +93,7 @@ app.get("/api/periods/:id", (c) => {
       GROUP BY pi.id
       ORDER BY reaction_count DESC
     `)
-    .all(id) as (ImageRecord & { message_id: number | null; message_text: string | null; message_user_id: string | null; user_real_name: string | null; user_display_name: string | null; user_image_url: string | null; reaction_count: number })[];
+    .all(id) as (ImageRecord & { message_id: number | null; message_text: string | null; message_date: string | null; message_user_id: string | null; user_real_name: string | null; user_display_name: string | null; user_image_url: string | null; reaction_count: number })[];
 
   // Get reactions for all images in one query
   const messageIds = images.map((img) => img.message_id).filter((id) => id !== null);
@@ -121,6 +122,7 @@ app.get("/api/periods/:id", (c) => {
     ...img,
     reactions: img.message_id ? reactionsMap.get(img.message_id) || [] : [],
     message_text: img.message_text,
+    message_date: img.message_date,
     message_user_id: img.message_user_id,
     user_real_name: img.user_real_name,
     user_display_name: img.user_display_name,

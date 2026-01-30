@@ -11,6 +11,7 @@ export interface MessageCardData {
   real_name?: string | null;
   image_url?: string | null;
   channel_id?: string | null;
+  date?: string | null;
   reactions?: Array<{ emoji: string; count: number }>;
   reply_count?: number;
 }
@@ -81,7 +82,10 @@ export default function MessageCard({ msg, users, emojiMap, onNavigate, compact 
           <span style={styles.userName}>
             {msg.display_name || msg.real_name || "Unknown"}
           </span>
-          {msg.channel_id && <span style={styles.channel}>#{msg.channel_id}</span>}
+          <span style={styles.metaRow}>
+            {msg.channel_id && <span style={styles.channel}>#{msg.channel_id}</span>}
+            {msg.date && <span style={styles.date}>{new Date(msg.date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>}
+          </span>
         </div>
       </div>
       <div
@@ -158,7 +162,16 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontSize: "14px",
     color: "#1a1a1a",
   },
+  metaRow: {
+    display: "flex",
+    gap: "8px",
+    alignItems: "center",
+  },
   channel: {
+    fontSize: "12px",
+    color: "#888",
+  },
+  date: {
     fontSize: "12px",
     color: "#888",
   },

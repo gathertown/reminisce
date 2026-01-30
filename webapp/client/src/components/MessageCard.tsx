@@ -24,9 +24,10 @@ interface Props {
   compact?: boolean;
   expanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
+  maxExpandedHeight?: number | "none";
 }
 
-export default function MessageCard({ msg, users, emojiMap, onNavigate, compact = false, expanded, onExpandedChange }: Props) {
+export default function MessageCard({ msg, users, emojiMap, onNavigate, compact = false, expanded, onExpandedChange, maxExpandedHeight = "none" }: Props) {
   const contentRef = useRef<HTMLDivElement>(null);
   const [isOverflowing, setIsOverflowing] = useState(false);
   const [internalExpanded, setInternalExpanded] = useState(false);
@@ -91,8 +92,8 @@ export default function MessageCard({ msg, users, emojiMap, onNavigate, compact 
       <div
         style={{
           ...styles.messageTextWrapper,
-          maxHeight: isExpanded ? "300px" : `${maxHeight}px`,
-          overflowY: isExpanded ? "auto" : "hidden",
+          maxHeight: isExpanded ? (maxExpandedHeight === "none" ? "none" : `${maxExpandedHeight}px`) : `${maxHeight}px`,
+          overflowY: isExpanded && maxExpandedHeight !== "none" ? "auto" : "hidden",
         }}
       >
         <div ref={contentRef} style={styles.messageText}>

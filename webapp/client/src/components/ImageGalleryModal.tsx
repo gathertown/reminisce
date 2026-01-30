@@ -197,6 +197,7 @@ export default function ImageGalleryModal({ images, isOpen, onClose, initialImag
                 compact
                 expanded={messageExpanded}
                 onExpandedChange={setMessageExpanded}
+                maxExpandedHeight={300}
               />
             </div>
           </div>

@@ -411,8 +411,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     opacity: 0.7,
   },
   messageCardWrapper: {
-    maxWidth: "500px",
-    width: "100%",
+    width: "400px",
   },
   lightboxReactions: {
     display: "flex",

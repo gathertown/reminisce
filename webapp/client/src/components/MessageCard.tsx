@@ -84,7 +84,11 @@ export default function MessageCard({ msg, users, emojiMap, onNavigate, compact 
         <div style={styles.clickToOpenLabel}>Open in Slack</div>
       )}
       {isExpandable && isHovered && (
-        <div style={styles.expandLabel}>Expand</div>
+        <div style={styles.expandLabel}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </div>
       )}
       <div style={styles.messageHeader}>
         <img
@@ -179,11 +183,11 @@ const styles: { [key: string]: React.CSSProperties } = {
     right: "8px",
     background: "rgba(102, 102, 102, 0.9)",
     color: "#fff",
-    padding: "4px 10px",
+    padding: "4px",
     borderRadius: "3px",
-    fontSize: "11px",
-    fontFamily: '"Inter", sans-serif',
-    fontWeight: 500,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
     pointerEvents: "none",
     zIndex: 10,
   },

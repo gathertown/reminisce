@@ -50,10 +50,6 @@ export default function MessageCard({ msg, users, emojiMap, onNavigate, compact 
       e.stopPropagation();
       setInternalExpanded(true);
       onExpandedChange?.(true);
-    } else if (isOverflowing && isExpanded) {
-      e.stopPropagation();
-      setInternalExpanded(false);
-      onExpandedChange?.(false);
     } else {
       onNavigate();
     }

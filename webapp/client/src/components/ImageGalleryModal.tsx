@@ -155,7 +155,12 @@ export default function ImageGalleryModal({ images, isOpen, onClose, initialImag
             opacity: isTransitioning ? 0.4 : 1,
             transition: "opacity 0.15s ease-out",
           }}
-          onClick={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (messageExpanded) {
+              setMessageExpanded(false);
+            }
+          }}
         />
         {selectedIndex !== null && selectedIndex < images.length - 1 && (
           <button

@@ -55,14 +55,13 @@ export default function MessageCard({ msg, users, emojiMap, onNavigate, compact 
       setInternalExpanded(true);
       onExpandedChange?.(true);
       setJustExpanded(true);
-    } else {
+    } else if (!justExpanded) {
       onNavigate();
     }
   };
 
   const showGradient = isOverflowing && !isExpanded;
-  const isClickable = !isOverflowing || isExpanded;
-  const showOpenLabel = isClickable && isHovered && !justExpanded;
+  const isClickable = (!isOverflowing || isExpanded) && !justExpanded;
   const reactions = msg.reactions || [];
 
   return (
@@ -74,7 +73,7 @@ export default function MessageCard({ msg, users, emojiMap, onNavigate, compact 
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => { setIsHovered(false); setJustExpanded(false); }}
     >
-      {showOpenLabel && (
+      {isClickable && isHovered && (
         <div style={styles.clickToOpenLabel}>Open in Slack</div>
       )}
       <div style={styles.messageHeader}>

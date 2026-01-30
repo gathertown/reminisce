@@ -155,6 +155,60 @@ export function initDb() {
     )
   `);
 
+  // Google Docs table
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS google_docs (
+      id TEXT PRIMARY KEY,
+      title TEXT,
+      owner_email TEXT,
+      created_time TEXT,
+      modified_time TEXT,
+      web_view_link TEXT,
+      markdown_content TEXT,
+      plain_text_content TEXT,
+      word_count INTEGER,
+      imported_at TEXT DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  // Google Slides tables
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS google_presentations (
+      id TEXT PRIMARY KEY,
+      title TEXT,
+      owner_email TEXT,
+      created_time TEXT,
+      modified_time TEXT,
+      web_view_link TEXT,
+      page_width_pt REAL,
+      page_height_pt REAL,
+      imported_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      source TEXT DEFAULT 'google_slides'
+    )
+  `);
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS google_slides (
+      id INTEGER PRIMARY KEY,
+      presentation_id TEXT NOT NULL,
+      slide_object_id TEXT NOT NULL,
+      slide_index INTEGER NOT NULL,
+      extracted_text TEXT,
+      extracted_markdown TEXT,
+      speaker_notes_text TEXT,
+      thumbnail_mime_type TEXT,
+      thumbnail_size TEXT,
+      image_path TEXT,
+      image_sha256 TEXT,
+      vision_description TEXT,
+      vision_error TEXT,
+      vision_model TEXT,
+      vision_generated_at TEXT,
+      UNIQUE(presentation_id, slide_object_id),
+      FOREIGN KEY (presentation_id) REFERENCES google_presentations(id)
+    )
+  `);
+
   // Indexes
   db.exec("CREATE INDEX IF NOT EXISTS idx_messages_date ON messages(date)");
   db.exec("CREATE INDEX IF NOT EXISTS idx_messages_channel ON messages(channel_id)");
@@ -164,6 +218,9 @@ export function initDb() {
   db.exec("CREATE INDEX IF NOT EXISTS idx_reactions_emoji ON reactions(emoji)");
   db.exec("CREATE INDEX IF NOT EXISTS idx_periods_type ON periods(type)");
   db.exec("CREATE INDEX IF NOT EXISTS idx_period_images_period ON period_images(period_id)");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_google_slides_presentation ON google_slides(presentation_id)");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_google_slides_vision_generated ON google_slides(vision_generated_at)");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_google_docs_modified ON google_docs(modified_time)");
 
   db.close();
   console.log("Database initialized at", DB_PATH);

@@ -215,12 +215,30 @@ function Layout2({ period, overview, images, onImageClick, periodId }: LayoutPro
 function Layout3({ period, overview, images, onImageClick, periodId }: LayoutProps) {
   const heroImage = images[0];
   const stripImages = images.slice(1, 5);
+  const [featuredUsers, setFeaturedUsers] = useState<string[]>([]);
+
+  useEffect(() => {
+    fetchTopMessages(periodId, 10).then((response) => {
+      const uniqueUsers = [...new Set(
+        response.messages
+          .map((msg) => msg.display_name || msg.real_name)
+          .filter((name): name is string => !!name)
+      )].slice(0, 3);
+      setFeaturedUsers(uniqueUsers);
+    }).catch(() => {});
+  }, [periodId]);
 
   return (
     <>
-      <h2 style={{ ...styles.articleTitle, ...(period.title ? styles.articleTitleSerif : {}), textAlign: "center" as const, paddingLeft: "75px" }}>
-        {period.title || period.label}
-      </h2>
+      <div style={{ ...styles.singleColumn, textAlign: "center" as const, marginBottom: "32px" }}>
+        <h2 style={{ ...(period.title ? styles.articleTitleSerif : styles.articleTitle), fontSize: "48px", lineHeight: "56px", textAlign: "center" as const }}>
+          {period.title || period.label}
+        </h2>
+        <p style={{ ...styles.periodDate, marginTop: "16px" }}>{formatPeriodDate(period.label)}</p>
+        <p style={styles.featuredUsers}>
+          {featuredUsers.length > 0 ? `Featuring ${featuredUsers.join(", ")} and more` : "Featuring..."}
+        </p>
+      </div>
       {heroImage && (
         <div onClick={() => onImageClick(heroImage.id)} style={{ cursor: "pointer", paddingLeft: "75px" }}>
           <img

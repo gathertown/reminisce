@@ -1,6 +1,61 @@
 import { DB_PATH } from "./db";
 import { COMPANY } from "./company";
 
+// Shared guidelines used by both summary generation and alignment
+export const SUMMARY_GUIDELINES = `
+## Output Format
+
+Your summary should be structured for a coffee table book retrospective of ${COMPANY.name}'s history.
+
+### 1. Overview
+The Overview should read like a chapter introduction. Capture the 2-4 most important headlines for that month—no more. It should be crisp and focused, reflecting what ${COMPANY.name} considered most important that period (as evidenced by company-wide presentations if available, or major Slack activity). **Citations are encouraged in the Overview.**
+
+### 2. Key Events
+Follow with a flat bulleted list (avoid nested bullets unless truly necessary) of all key events, decisions, debates, milestones, and memorable moments. Each bullet should follow this format:
+
+- **One-sentence summary of the item in bold.** A few sentences of prose elaborating on what happened, who was involved, and any relevant context or outcomes. Feel free to include a block-quoted memorable quote after the prose if relevant.
+
+### 3. Citations
+**CRITICAL**: Use numbered references like \`[1]\`, \`[2]\`, \`[3]\` **in the text only**. The full citation details go in the **References section at the end**.
+
+**WRONG** (do NOT do this): \`[slides|1abc123|5]\` or \`[general|1234567.890]\` inline
+**CORRECT**: \`[1]\` in text, then \`[1]: slides|1abc123|5\` in References section
+
+Citation formats in References section:
+- Slack messages: \`[N]: channel_id|message_ts\` or \`[N]: channel_id|message_ts|thread_ts\`
+- Presentation slides: \`[N]: slides|PRESENTATION_ID|SLIDE_INDEX\`
+
+Example in text: "The team shipped the new feature [1] and celebrated the milestone [2]."
+
+Example References section:
+\`\`\`
+## References
+[1]: general|1596144910.000100
+[2]: slides|1YnNk8ymOxp5VSbZSStx9R2rLXq1roQwfbkpDn0vi1jo|5
+\`\`\`
+
+**Prefer Slack citations over slides citations** when both are available for the same content.
+
+### 4. Inline Images
+When an image adds to the narrative, include it inline:
+\`![description](/slack-image/FILE_ID)\`
+
+Only include images that genuinely enhance understanding—don't add images just for decoration.
+
+## Topics to Cover
+- Business & Growth: Revenue milestones, customer wins, sales pipeline, partnerships
+- Team & Hiring: New hires, departures, team dynamics, org changes  
+- Product & Engineering: Features shipped, bugs fixed, technical decisions, outages
+- Culture & Fun: Team activities, inside jokes, memorable moments
+- Strategic Discussions: Important decisions, pivots, long-term planning
+
+## Important Guidelines
+- **Do not include any preamble or meta-commentary** like "Now I will summarize" or "Here is the summary" - just output the summary directly
+- **Avoid explicitly mentioning "All Hands" or "the All Hands presentation"** in the prose. If something was announced, just state what happened and cite it—the citation provides the source.
+- **Never hallucinate or guess people's names.** Look up Slack user IDs in the users table first.
+- Include specific names, numbers, dates, and direct quotes when relevant
+`;
+
 export const SUMMARY_PROMPT_TEMPLATE = `You are analyzing a Slack export from ${COMPANY.name} (${COMPANY.description}).
 
 Your task is to write a comprehensive summary of what happened during a specific time period.
@@ -91,72 +146,52 @@ Get files shared in period:
 sqlite3 "${DB_PATH}" "SELECT f.name, f.filetype, c.name as channel FROM files f JOIN messages m ON f.message_id = m.id JOIN channels c ON m.channel_id = c.id WHERE m.date >= '{START_DATE}' AND m.date <= '{END_DATE}'"
 \`\`\`
 
-## Guidelines
+## Google Slides Presentations
 
-## Output Format
+Company-wide presentations (e.g., All Hands) are also available in the database:
 
-Your summary should have two parts:
+\`\`\`sql
+-- Presentations table
+CREATE TABLE google_presentations (
+  id TEXT PRIMARY KEY,
+  title TEXT,
+  owner_email TEXT,
+  created_time TEXT,
+  modified_time TEXT
+);
 
-### 1. Overview
-Start with a brief 2-4 sentence overview capturing the most important things that happened this period. This should give the reader a quick sense of what the week was about.
-
-### 2. Key Events
-Follow with a flat bulleted list (avoid nested bullets unless truly necessary) of all key events, decisions, debates, milestones, and memorable moments. Each bullet should follow this format:
-
-- **One-sentence summary of the item in bold.** A few sentences of prose elaborating on what happened, who was involved, and any relevant context or outcomes. Feel free to include a block-quoted memorable quote after the prose if relevant.
-
-### 3. Citations
-Every factual claim or event should be cited with inline references to the source messages. Use this format:
-
-\`[N]\` where N is a number, placed at the end of the statement being cited. For example:
-"The team shipped the new dashboard feature [1] and celebrated hitting 1000 users [2]."
-
-At the end of your summary, include a **References** section listing all citations in this exact format:
-\`\`\`
-## References
-[1]: channel_id|message_ts|thread_ts
-[2]: channel_id|message_ts
-\`\`\`
-
-- For threaded replies, include all three parts: channel_id|message_ts|thread_ts (thread_ts is the ts of the parent message)
-- For top-level messages, omit thread_ts: channel_id|message_ts
-
-For example:
-\`\`\`
-## References
-[1]: general|1596144910.000100
-[2]: founders|1596167516.066800|1596167500.066000
+-- Individual slides with extracted text and AI-generated descriptions
+CREATE TABLE google_slides (
+  id INTEGER PRIMARY KEY,
+  presentation_id TEXT,
+  slide_index INTEGER,
+  extracted_text TEXT,
+  extracted_markdown TEXT,
+  speaker_notes_text TEXT,
+  vision_description TEXT  -- AI description of visual layout, charts, meaning
+);
 \`\`\`
 
-When querying messages, always capture the channel_id (or channel name for public channels), ts, and thread_ts fields so you can cite them properly. Multiple claims can share the same citation if they come from the same message.
+**Useful queries:**
+\`\`\`bash
+# List presentations for this period
+sqlite3 "${DB_PATH}" "SELECT id, title, created_time FROM google_presentations WHERE created_time >= '{START_DATE}' AND created_time < '{END_DATE}' ORDER BY created_time"
 
-### 4. Inline Images
-When an image adds to the narrative (e.g., a screenshot of a shipped feature, a celebratory moment, a whiteboard sketch), include it inline using markdown:
-
+# Get slides from a presentation
+sqlite3 "${DB_PATH}" "SELECT slide_index, extracted_markdown, vision_description FROM google_slides WHERE presentation_id = 'PRES_ID' ORDER BY slide_index"
 \`\`\`
-![description](/slack-image/FILE_ID)
-\`\`\`
 
-Query the files table to find relevant images for this period. Use the file ID from the database (e.g., F06RSPRM468). Only include images that genuinely enhance understanding—don't add images just for decoration.
+Use presentations to understand ${COMPANY.name}'s priorities and what was emphasized company-wide. The Overview should reflect these priorities.
 
-Cover topics such as:
-- Business & Growth: Revenue milestones, customer wins, sales pipeline, partnerships
-- Team & Hiring: New hires, departures, team dynamics, org changes  
-- Product & Engineering: Features shipped, bugs fixed, technical decisions, outages
-- Culture & Fun: Team activities, inside jokes, memorable moments
-- Strategic Discussions: Important decisions, pivots, long-term planning
+${SUMMARY_GUIDELINES}
 
-## Important Instructions
+## Exploration Instructions
 
-- Query the database to explore what happened during this period
-- Start by checking which channels were active and how many messages there were
+- Query both Slack and presentations to understand what happened
+- Start by checking which channels were active and what presentations exist
 - Focus on public channels like 'general', 'founders', 'low-fidelity', 'bugs', 'product', etc.
-- You can query DMs if they seem relevant, but prioritize public channels
-- Include specific names, numbers, dates, and direct quotes when relevant
-- If the period has few messages, note that and keep the summary brief
-- **Do not include any preamble or meta-commentary** like "Now I will summarize" or "Here is the summary" - just output the summary directly
-- **Never hallucinate or guess people's names.** If you want to mention someone by name in the summary, look up their Slack user ID in the users table first: \`SELECT real_name, display_name FROM users WHERE id = 'U01ABC123'\`. Only include names you have verified from the database.
-- **Large channels may have hundreds or thousands of messages.** Use LIMIT and OFFSET to paginate through messages and build a complete picture of the month. Don't rely on just the first batch of results—important events may happen at any point in the period.
+- Check presentations for company priorities and major announcements
+- **Large channels may have hundreds or thousands of messages.** Use LIMIT and OFFSET to paginate through messages and build a complete picture of the month.
 - Begin exploring the data, then output only the final summary`;
 
 export function buildPrompt(periodLabel: string, startDate: string, endDate: string): string {

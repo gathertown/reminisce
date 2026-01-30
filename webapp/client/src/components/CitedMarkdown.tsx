@@ -1,14 +1,17 @@
 import React, { useMemo } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { getSlackMessageUrl } from "../company";
+import { getSlackMessageUrl, getSlidesUrl } from "../company";
 
 interface Props {
   content: string;
   referencesFrom?: string; // Optional: extract references from a different string (e.g., full summary)
 }
 
-type CitationMap = Map<string, { channelId: string; ts: string; threadTs?: string }>;
+type SlackCitation = { type: "slack"; channelId: string; ts: string; threadTs?: string };
+type SlidesCitation = { type: "slides"; presentationId: string; slideIndex: number };
+type Citation = SlackCitation | SlidesCitation;
+type CitationMap = Map<string, Citation>;
 
 function parseReferences(content: string): CitationMap {
   const citations: CitationMap = new Map();
@@ -17,13 +20,22 @@ function parseReferences(content: string): CitationMap {
   const refMatch = content.match(/## References\n([\s\S]*?)(?:\n##|$)/);
   if (!refMatch) return citations;
   
-  // Parse each reference line: [N]: channel_id|message_ts or [N]: channel_id|message_ts|thread_ts
+  // Parse each reference line
   const lines = refMatch[1].split("\n");
   for (const line of lines) {
-    const match = line.match(/\[(\d+)\]:\s*([^|\s]+)\|([^|\s]+)(?:\|(\S+))?/);
-    if (match) {
-      const [, num, channelId, ts, threadTs] = match;
-      citations.set(num, { channelId, ts, threadTs });
+    // Slides citation: [N]: slides|presentation_id|slide_index
+    const slidesMatch = line.match(/\[(\d+)\]:\s*slides\|([^|\s]+)\|(\d+)/);
+    if (slidesMatch) {
+      const [, num, presentationId, slideIndex] = slidesMatch;
+      citations.set(num, { type: "slides", presentationId, slideIndex: parseInt(slideIndex) });
+      continue;
+    }
+    
+    // Slack citation: [N]: channel_id|message_ts or [N]: channel_id|message_ts|thread_ts
+    const slackMatch = line.match(/\[(\d+)\]:\s*([^|\s]+)\|([^|\s]+)(?:\|(\S+))?/);
+    if (slackMatch) {
+      const [, num, channelId, ts, threadTs] = slackMatch;
+      citations.set(num, { type: "slack", channelId, ts, threadTs });
     }
   }
   
@@ -56,18 +68,33 @@ function renderTextWithCitations(
     const citation = citations.get(citationNum);
     
     if (citation) {
-      parts.push(
-        <a
-          key={`${match.index}-${citationNum}`}
-          href={getSlackMessageUrl(citation.channelId, citation.ts, citation.threadTs)}
-          target="_blank"
-          rel="noopener noreferrer"
-          style={styles.citation}
-          title={`View in Slack: #${citation.channelId}`}
-        >
-          [{citationNum}]
-        </a>
-      );
+      if (citation.type === "slides") {
+        parts.push(
+          <a
+            key={`${match.index}-${citationNum}`}
+            href={getSlidesUrl(citation.presentationId, citation.slideIndex)}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={styles.slidesCitation}
+            title={`View slide ${citation.slideIndex + 1}`}
+          >
+            [{citationNum}]
+          </a>
+        );
+      } else {
+        parts.push(
+          <a
+            key={`${match.index}-${citationNum}`}
+            href={getSlackMessageUrl(citation.channelId, citation.ts, citation.threadTs)}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={styles.citation}
+            title={`View in Slack: #${citation.channelId}`}
+          >
+            [{citationNum}]
+          </a>
+        );
+      }
     } else {
       // Citation not found in references, render as plain text
       parts.push(`[${citationNum}]`);
@@ -188,6 +215,17 @@ const styles: { [key: string]: React.CSSProperties } = {
     padding: "0 2px",
     borderRadius: "2px",
     backgroundColor: "#e8f4fd",
+    marginLeft: "1px",
+    marginRight: "1px",
+  },
+  slidesCitation: {
+    color: "#1a73e8",
+    textDecoration: "none",
+    fontSize: "0.85em",
+    fontWeight: 500,
+    padding: "0 2px",
+    borderRadius: "2px",
+    backgroundColor: "#e8f0fe",
     marginLeft: "1px",
     marginRight: "1px",
   },

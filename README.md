@@ -141,6 +141,90 @@ bun run select-images --from 2022-07-01 --to 2022-07-01 --set-thread T-xxxxx
 
 **Cost estimate:** ~$0.10-0.30 per period
 
+## Importing Google Slides
+
+Import Google Slides presentations to make their content searchable alongside Slack history.
+
+### Prerequisites
+
+- **Google OAuth access token** - Get from [OAuth Playground](https://developers.google.com/oauthplayground/)
+  - Select scopes: `presentations.readonly` and `drive.metadata.readonly`
+
+### Step 1: Import Presentations
+
+```bash
+cd summarizer
+
+# Set your access token
+export GOOGLE_ACCESS_TOKEN="ya29.xxx..."
+
+# Import a single presentation
+bun run import-slides https://docs.google.com/presentation/d/1abc123/edit
+
+# Import multiple presentations
+bun run import-slides 1abc123 2def456 3ghi789
+
+# Import from a file (one URL/ID per line)
+bun run import-slides -f presentations.txt
+
+# Import all presentations from a Google Drive folder
+bun run import-slides --folder https://drive.google.com/drive/folders/1abc123
+
+# Import from folder recursively (includes subfolders)
+bun run import-slides --folder 1abc123 --recursive
+
+# Preview without importing
+bun run import-slides --dry-run https://docs.google.com/presentation/d/1abc123/edit
+```
+
+### Step 2: Generate Slide Descriptions
+
+Uses Gemini to analyze each slide image and write detailed descriptions that capture visual layout, diagrams, and meaning.
+
+```bash
+# Set your API key
+export GEMINI_API_KEY="your-api-key-here"
+
+# Describe all slides
+bun run describe-slides
+
+# Filter to specific presentation
+bun run describe-slides --presentation 1abc123
+
+# Limit number of slides
+bun run describe-slides --limit 50
+
+# Preview what would be processed
+bun run describe-slides --dry-run
+```
+
+**Cost estimate:** ~$0.002 per slide (Gemini Flash, ~1KB output per slide)
+
+## Importing Google Docs
+
+Import Google Docs (strategy memos, meeting notes, etc.) as markdown.
+
+```bash
+cd summarizer
+
+# Set your access token
+export GOOGLE_ACCESS_TOKEN="ya29.xxx..."
+
+# Import a single document
+bun run import-docs https://docs.google.com/document/d/1abc123/edit
+
+# Import all documents from a folder
+bun run import-docs --folder https://drive.google.com/drive/folders/1abc123
+
+# Include subfolders
+bun run import-docs --folder 1abc123 --recursive
+
+# Preview without importing
+bun run import-docs --dry-run --folder 1abc123
+```
+
+Documents are stored with both markdown and plain text content, plus word count.
+
 ### Step 5: Refresh Images (Optional)
 
 If you need to update the image pool for periods without re-running image selection:

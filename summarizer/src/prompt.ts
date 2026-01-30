@@ -351,11 +351,18 @@ export function buildImageSelectionPrompt(
   periodLabel: string,
   startDate: string,
   endDate: string,
-  summary: string
+  summary: string,
+  additionalInstructions?: string
 ): string {
-  return IMAGE_SELECTION_PROMPT_TEMPLATE
+  let prompt = IMAGE_SELECTION_PROMPT_TEMPLATE
     .replace(/{PERIOD_LABEL}/g, periodLabel)
     .replace(/{START_DATE}/g, startDate)
     .replace(/{END_DATE}/g, endDate)
     .replace(/{SUMMARY}/g, summary);
+  
+  if (additionalInstructions) {
+    prompt += `\n\n## Additional Instructions\n\n${additionalInstructions}`;
+  }
+  
+  return prompt;
 }

@@ -67,6 +67,21 @@ function getPrioritizedImages(images: ImageRecord[]): ImageRecord[] {
   return [...captioned, ...uncaptioned];
 }
 
+function preloadImages(images: ImageRecord[], count = 5): Promise<void[]> {
+  const prioritized = getPrioritizedImages(images).slice(0, count);
+  return Promise.all(
+    prioritized.map(
+      (img) =>
+        new Promise<void>((resolve) => {
+          const image = new Image();
+          image.onload = () => resolve();
+          image.onerror = () => resolve(); // Don't fail if image fails to load
+          image.src = getImageProxyUrl(img.slack_url);
+        })
+    )
+  );
+}
+
 interface LayoutProps {
   period: PeriodWithImages;
   overview: string;
@@ -278,6 +293,7 @@ export default function App() {
   const mainRef = useRef<HTMLElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   const periodRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
+  const loadIdRef = useRef(0); // Used to cancel stale loads
   const [isNarrowScreen, setIsNarrowScreen] = useState(window.innerWidth < 900);
 
   // Track window width for responsive layout
@@ -367,6 +383,9 @@ export default function App() {
   }, [activePeriodId, scrollProgress, periods, isTransitioning]);
 
   const loadPeriodById = useCallback(async (id: number) => {
+    // Increment load ID to cancel any in-progress loads
+    const thisLoadId = ++loadIdRef.current;
+    
     // Update thumb position immediately
     setPendingPeriodId(id);
     setScrollProgress(1); // Reset to full height thumb
@@ -374,8 +393,13 @@ export default function App() {
     // Check cache first - if we have prefetched data, use it immediately
     const cached = periodCache.current.get(id);
     if (cached?.prefetchedTopMessages) {
+      // Preload images before showing cached content
+      setIsTransitioning(true);
+      await preloadImages(cached.images);
+      if (loadIdRef.current !== thisLoadId) return; // Cancelled
       setSelectedPeriod(cached);
       setPendingPeriodId(null);
+      setIsTransitioning(false);
       return;
     }
 
@@ -387,18 +411,29 @@ export default function App() {
         fetchTopMessages(id, 10),
       ]);
       
+      if (loadIdRef.current !== thisLoadId) return; // Cancelled
+      
       const fullData: PeriodWithImages = {
         ...periodData,
         prefetchedTopMessages: topMessagesData,
       };
+      
+      // Preload images before displaying
+      await preloadImages(fullData.images);
+      
+      if (loadIdRef.current !== thisLoadId) return; // Cancelled
+      
       periodCache.current.set(id, fullData);
       setSelectedPeriod(fullData);
     } catch (e) {
+      if (loadIdRef.current !== thisLoadId) return; // Cancelled
       setError("Failed to load period details");
     } finally {
-      setPendingPeriodId(null);
-      setIsTransitioning(false);
-      setLoading(false);
+      if (loadIdRef.current === thisLoadId) {
+        setPendingPeriodId(null);
+        setIsTransitioning(false);
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -471,8 +506,10 @@ export default function App() {
       const periodsWithSummary = periods.filter((p) => p.has_summary);
       if (periodsWithSummary.length === 0) return;
       
-      const currentIndex = selectedPeriod 
-        ? periodsWithSummary.findIndex((p) => p.id === selectedPeriod.id)
+      // Use pending period if transitioning, otherwise use selected period
+      const currentId = pendingPeriodId ?? selectedPeriod?.id;
+      const currentIndex = currentId
+        ? periodsWithSummary.findIndex((p) => p.id === currentId)
         : -1;
       
       let newIndex: number;
@@ -485,7 +522,7 @@ export default function App() {
       }
       
       const newPeriod = periodsWithSummary[newIndex];
-      if (newPeriod && newPeriod.id !== selectedPeriod?.id) {
+      if (newPeriod && newPeriod.id !== currentId) {
         e.preventDefault();
         selectPeriod(newPeriod);
       }
@@ -493,7 +530,7 @@ export default function App() {
     
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [periods, selectedPeriod, galleryImageId]);
+  }, [periods, selectedPeriod, pendingPeriodId, galleryImageId]);
 
   async function loadPeriods() {
     setLoading(true);
@@ -561,6 +598,9 @@ export default function App() {
   }
 
   async function selectPeriod(period: Period) {
+    // Increment load ID to cancel any in-progress loads
+    const thisLoadId = ++loadIdRef.current;
+    
     setUrlParams(periodType, period.id);
     
     // Update thumb position immediately
@@ -573,8 +613,13 @@ export default function App() {
     // Check cache first - if we have prefetched data, use it immediately
     const cached = periodCache.current.get(period.id);
     if (cached?.prefetchedTopMessages) {
+      // Preload images before showing cached content
+      setIsTransitioning(true);
+      await preloadImages(cached.images);
+      if (loadIdRef.current !== thisLoadId) return; // Cancelled
       setSelectedPeriod(cached);
       setPendingPeriodId(null);
+      setIsTransitioning(false);
       return;
     }
 
@@ -586,18 +631,29 @@ export default function App() {
         fetchTopMessages(period.id, 10),
       ]);
       
+      if (loadIdRef.current !== thisLoadId) return; // Cancelled
+      
       const fullData: PeriodWithImages = {
         ...periodData,
         prefetchedTopMessages: topMessagesData,
       };
+      
+      // Preload images before displaying
+      await preloadImages(fullData.images);
+      
+      if (loadIdRef.current !== thisLoadId) return; // Cancelled
+      
       periodCache.current.set(period.id, fullData);
       setSelectedPeriod(fullData);
     } catch (e) {
+      if (loadIdRef.current !== thisLoadId) return; // Cancelled
       setError("Failed to load period details");
     } finally {
-      setPendingPeriodId(null);
-      setIsTransitioning(false);
-      setLoading(false);
+      if (loadIdRef.current === thisLoadId) {
+        setPendingPeriodId(null);
+        setIsTransitioning(false);
+        setLoading(false);
+      }
     }
   }
 

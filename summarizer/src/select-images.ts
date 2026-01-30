@@ -1,6 +1,6 @@
 import { parseArgs } from "util";
 import { spawn, execSync } from "child_process";
-import { writeFile, unlink, mkdir, appendFile } from "fs/promises";
+import { writeFile, unlink, mkdir, appendFile, readFile } from "fs/promises";
 import path from "path";
 import { getDb, insertPeriodImage, type Period } from "./db";
 import { buildImageSelectionPrompt } from "./prompt";
@@ -46,6 +46,8 @@ function parseCliArgs() {
       "thread-id": { type: "string" },
       "set-thread": { type: "string" },
       "continue": { type: "boolean", default: false },
+      instructions: { type: "string" },
+      "instructions-file": { type: "string" },
       help: { type: "boolean", default: false },
     },
   });
@@ -62,9 +64,11 @@ Options:
   --agent NAME       Agent to use: amp or claude (default: claude)
   --thread-id ID     Override thread ID for all periods
   --set-thread ID    Store thread ID for the selected period (use with --from)
-  --continue         Continue from stored thread ID (default: create new session)
-  --dry-run          Show what would be processed
-  --help             Show this help message
+  --continue            Continue from stored thread ID (default: create new session)
+  --instructions TXT    Additional instructions (use quotes or --instructions-file)
+  --instructions-file F Read additional instructions from file
+  --dry-run             Show what would be processed
+  --help                Show this help message
 
 Examples:
   # Store a thread ID for July 2022
@@ -72,6 +76,10 @@ Examples:
 
   # Process with stored thread IDs
   bun run select-images --limit 5
+
+  # Pass additional instructions via file
+  echo "prefer photos of people" > /tmp/instructions.txt
+  bun run select-images --limit 5 --instructions-file /tmp/instructions.txt
 `);
     process.exit(0);
   }
@@ -85,6 +93,8 @@ Examples:
     threadId: values["thread-id"],
     setThread: values["set-thread"],
     continueThread: values["continue"],
+    instructions: values.instructions,
+    instructionsFile: values["instructions-file"],
     dryRun: values["dry-run"],
   };
 }
@@ -222,7 +232,8 @@ async function processOnePeriod(
   period: Period,
   agent: "amp" | "claude",
   threadIdOverride?: string,
-  continueThread?: boolean
+  continueThread?: boolean,
+  additionalInstructions?: string
 ): Promise<void> {
   console.log(`\nProcessing ${period.label}...`);
 
@@ -249,7 +260,8 @@ async function processOnePeriod(
     period.label,
     period.start_date,
     period.end_date,
-    period.summary || ""
+    period.summary || "",
+    additionalInstructions
   );
 
   const output = await runAgent(prompt, agent, period.label, threadId);
@@ -318,6 +330,18 @@ async function main() {
   const args = parseCliArgs();
   const db = getDb();
 
+  // Load instructions from file if specified
+  let instructions = args.instructions;
+  if (args.instructionsFile) {
+    try {
+      instructions = (await readFile(args.instructionsFile, "utf-8")).trim();
+      console.log(`Loaded instructions from ${args.instructionsFile}`);
+    } catch (e: any) {
+      console.error(`Failed to read instructions file: ${e.message}`);
+      process.exit(1);
+    }
+  }
+
   // Run migrations
   try {
     db.exec("ALTER TABLE periods ADD COLUMN thread_id TEXT");
@@ -360,7 +384,7 @@ async function main() {
 
   for (const period of periods) {
     try {
-      await processOnePeriod(db, period, args.agent, args.threadId, args.continueThread);
+      await processOnePeriod(db, period, args.agent, args.threadId, args.continueThread, instructions);
     } catch (error: any) {
       console.error(`  Error processing ${period.label}:`, error.message);
     }

@@ -149,9 +149,8 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   clickToOpenLabel: {
     position: "absolute",
-    top: "50%",
-    left: "50%",
-    transform: "translate(-50%, -50%)",
+    top: "8px",
+    right: "8px",
     background: "rgba(39, 45, 206, 0.9)",
     color: "#fff",
     padding: "4px 10px",

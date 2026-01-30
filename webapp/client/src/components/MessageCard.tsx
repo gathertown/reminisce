@@ -61,13 +61,20 @@ export default function MessageCard({ msg, users, emojiMap, onNavigate, compact 
   };
 
   const showGradient = isOverflowing && !isExpanded;
+  const isExpandable = isOverflowing && !isExpanded;
   const isClickable = (!isOverflowing || isExpanded) && !justExpanded;
   const reactions = msg.reactions || [];
 
+  const getClassName = () => {
+    if (isClickable) return "slack-message-card";
+    if (isExpandable) return "slack-message-card-expandable";
+    return "";
+  };
+
   return (
     <div
-      style={{ ...styles.message, position: "relative" as const, cursor: isClickable || (isOverflowing && !isExpanded) ? "pointer" : "default" }}
-      className={isClickable ? "slack-message-card" : ""}
+      style={{ ...styles.message, position: "relative" as const, cursor: isClickable || isExpandable ? "pointer" : "default" }}
+      className={getClassName()}
       data-message-id={messageId}
       onClick={handleClick}
       onMouseEnter={() => setIsHovered(true)}
@@ -75,6 +82,9 @@ export default function MessageCard({ msg, users, emojiMap, onNavigate, compact 
     >
       {isClickable && isHovered && (
         <div style={styles.clickToOpenLabel}>Open in Slack</div>
+      )}
+      {isExpandable && isHovered && (
+        <div style={styles.expandLabel}>Expand</div>
       )}
       <div style={styles.messageHeader}>
         <img
@@ -154,6 +164,20 @@ const styles: { [key: string]: React.CSSProperties } = {
     top: "8px",
     right: "8px",
     background: "rgba(39, 45, 206, 0.9)",
+    color: "#fff",
+    padding: "4px 10px",
+    borderRadius: "3px",
+    fontSize: "11px",
+    fontFamily: '"Inter", sans-serif',
+    fontWeight: 500,
+    pointerEvents: "none",
+    zIndex: 10,
+  },
+  expandLabel: {
+    position: "absolute",
+    top: "8px",
+    right: "8px",
+    background: "rgba(102, 102, 102, 0.9)",
     color: "#fff",
     padding: "4px 10px",
     borderRadius: "3px",

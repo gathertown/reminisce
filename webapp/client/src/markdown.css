@@ -158,6 +158,15 @@
   border-color: #272DCE !important;
 }
 
+.slack-message-card-expandable {
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.slack-message-card-expandable:hover {
+  border-color: #999 !important;
+}
+
 .slack-message-card a {
   position: relative;
   z-index: 1;

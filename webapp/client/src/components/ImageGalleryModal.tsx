@@ -18,6 +18,7 @@ export default function ImageGalleryModal({ images, isOpen, onClose, initialImag
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [emojiMap, setEmojiMap] = useState<EmojiMap>({});
+  const [messageExpanded, setMessageExpanded] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
 
   const selectedImage = selectedIndex !== null ? images[selectedIndex] : null;
@@ -44,6 +45,7 @@ export default function ImageGalleryModal({ images, isOpen, onClose, initialImag
     if (selectedIndex !== null && selectedIndex > 0) {
       const newIndex = selectedIndex - 1;
       setIsTransitioning(true);
+      setMessageExpanded(false);
       await preloadImage(newIndex);
       setSelectedIndex(newIndex);
       onImageChange?.(images[newIndex]?.id ?? null);
@@ -55,6 +57,7 @@ export default function ImageGalleryModal({ images, isOpen, onClose, initialImag
     if (selectedIndex !== null && selectedIndex < images.length - 1) {
       const newIndex = selectedIndex + 1;
       setIsTransitioning(true);
+      setMessageExpanded(false);
       await preloadImage(newIndex);
       setSelectedIndex(newIndex);
       onImageChange?.(images[newIndex]?.id ?? null);
@@ -129,7 +132,13 @@ export default function ImageGalleryModal({ images, isOpen, onClose, initialImag
   // If we have a selected image, go directly to lightbox (skip thumbnail grid)
   if (selectedImage) {
     return (
-      <div style={styles.lightbox} onClick={onClose}>
+      <div style={styles.lightbox} onClick={() => {
+        if (messageExpanded) {
+          setMessageExpanded(false);
+        } else {
+          onClose();
+        }
+      }}>
         {selectedIndex !== null && selectedIndex > 0 && (
           <button
             style={styles.chevronLeft}
@@ -180,6 +189,8 @@ export default function ImageGalleryModal({ images, isOpen, onClose, initialImag
                   }
                 }}
                 compact
+                expanded={messageExpanded}
+                onExpandedChange={setMessageExpanded}
               />
             </div>
           </div>

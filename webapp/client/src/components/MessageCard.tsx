@@ -21,12 +21,15 @@ interface Props {
   emojiMap: EmojiMap;
   onNavigate: () => void;
   compact?: boolean;
+  expanded?: boolean;
+  onExpandedChange?: (expanded: boolean) => void;
 }
 
-export default function MessageCard({ msg, users, emojiMap, onNavigate, compact = false }: Props) {
+export default function MessageCard({ msg, users, emojiMap, onNavigate, compact = false, expanded, onExpandedChange }: Props) {
   const contentRef = useRef<HTMLDivElement>(null);
   const [isOverflowing, setIsOverflowing] = useState(false);
-  const [isExpanded, setIsExpanded] = useState(false);
+  const [internalExpanded, setInternalExpanded] = useState(false);
+  const isExpanded = expanded ?? internalExpanded;
   const [isHovered, setIsHovered] = useState(false);
 
   const maxHeight = compact ? 100 : MAX_MESSAGE_HEIGHT;
@@ -45,7 +48,8 @@ export default function MessageCard({ msg, users, emojiMap, onNavigate, compact 
 
     if (isOverflowing && !isExpanded) {
       e.stopPropagation();
-      setIsExpanded(true);
+      setInternalExpanded(true);
+      onExpandedChange?.(true);
     } else {
       onNavigate();
     }

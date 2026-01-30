@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { fetchPeriods, fetchPeriod, getImageProxyUrl, fetchTopMessages } from "./api";
-import type { Period, PeriodWithImages, ImageRecord } from "./api";
+import type { Period, PeriodWithImages, ImageRecord, TopMessagesResponse } from "./api";
 import ImageGalleryModal from "./components/ImageGalleryModal";
 import TopMessages from "./components/TopMessages";
 import CitedMarkdown from "./components/CitedMarkdown";
@@ -73,6 +73,7 @@ interface LayoutProps {
   images: ImageRecord[];
   onImageClick: (imageId: number) => void;
   periodId: number;
+  prefetchedTopMessages?: TopMessagesResponse;
 }
 
 function FeaturedImage({ img, style, containerStyle, onClick }: { img: ImageRecord; style?: React.CSSProperties; containerStyle?: React.CSSProperties; onClick?: () => void }) {
@@ -114,7 +115,7 @@ function ImageStrip({ images, onImageClick }: { images: ImageRecord[]; onImageCl
   );
 }
 
-function Layout1({ period, overview, images, onImageClick, periodId }: LayoutProps) {
+function Layout1({ period, overview, images, onImageClick, periodId, prefetchedTopMessages }: LayoutProps) {
   const featuredImage = images[0];
   const stripImages = images.slice(1, 5);
 
@@ -142,7 +143,7 @@ function Layout1({ period, overview, images, onImageClick, periodId }: LayoutPro
           )}
         </div>
       </div>
-      <TopMessages periodId={periodId} fullWidth />
+      <TopMessages periodId={periodId} fullWidth prefetchedData={prefetchedTopMessages} />
       <ImageStrip images={stripImages} onImageClick={onImageClick} />
     </>
   );
@@ -158,21 +159,18 @@ function formatPeriodDate(label: string): string {
   return label;
 }
 
-function Layout2({ period, overview, images, onImageClick, periodId }: LayoutProps) {
+function Layout2({ period, overview, images, onImageClick, periodId, prefetchedTopMessages }: LayoutProps) {
   const featuredImage = images[0];
   const stripImages = images.slice(1, 5);
-  const [featuredUsers, setFeaturedUsers] = useState<string[]>([]);
 
-  useEffect(() => {
-    fetchTopMessages(periodId, 10).then((response) => {
-      const uniqueUsers = [...new Set(
-        response.messages
-          .map((msg) => msg.display_name || msg.real_name)
-          .filter((name): name is string => !!name)
-      )].slice(0, 3);
-      setFeaturedUsers(uniqueUsers);
-    }).catch(() => {});
-  }, [periodId]);
+  const featuredUsers = React.useMemo(() => {
+    if (!prefetchedTopMessages) return [];
+    return [...new Set(
+      prefetchedTopMessages.messages
+        .map((msg) => msg.display_name || msg.real_name)
+        .filter((name): name is string => !!name)
+    )].slice(0, 3);
+  }, [prefetchedTopMessages]);
 
   return (
     <>
@@ -206,27 +204,24 @@ function Layout2({ period, overview, images, onImageClick, periodId }: LayoutPro
           </div>
         </div>
       )}
-      <TopMessages periodId={periodId} fullWidth />
+      <TopMessages periodId={periodId} fullWidth prefetchedData={prefetchedTopMessages} />
       <ImageStrip images={stripImages} onImageClick={onImageClick} />
     </>
   );
 }
 
-function Layout3({ period, overview, images, onImageClick, periodId }: LayoutProps) {
+function Layout3({ period, overview, images, onImageClick, periodId, prefetchedTopMessages }: LayoutProps) {
   const heroImage = images[0];
   const stripImages = images.slice(1, 5);
-  const [featuredUsers, setFeaturedUsers] = useState<string[]>([]);
 
-  useEffect(() => {
-    fetchTopMessages(periodId, 10).then((response) => {
-      const uniqueUsers = [...new Set(
-        response.messages
-          .map((msg) => msg.display_name || msg.real_name)
-          .filter((name): name is string => !!name)
-      )].slice(0, 3);
-      setFeaturedUsers(uniqueUsers);
-    }).catch(() => {});
-  }, [periodId]);
+  const featuredUsers = React.useMemo(() => {
+    if (!prefetchedTopMessages) return [];
+    return [...new Set(
+      prefetchedTopMessages.messages
+        .map((msg) => msg.display_name || msg.real_name)
+        .filter((name): name is string => !!name)
+    )].slice(0, 3);
+  }, [prefetchedTopMessages]);
 
   return (
     <>
@@ -260,7 +255,7 @@ function Layout3({ period, overview, images, onImageClick, periodId }: LayoutPro
           </div>
         )}
       </div>
-      <TopMessages periodId={periodId} fullWidth />
+      <TopMessages periodId={periodId} fullWidth prefetchedData={prefetchedTopMessages} />
       <ImageStrip images={stripImages} onImageClick={onImageClick} />
     </>
   );
@@ -272,6 +267,7 @@ export default function App() {
   const [periods, setPeriods] = useState<Period[]>([]);
   const [selectedPeriod, setSelectedPeriod] = useState<PeriodWithImages | null>(null);
   const [loading, setLoading] = useState(false);
+  const [isTransitioning, setIsTransitioning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [galleryImageId, setGalleryImageId] = useState<number | null>(null);
   const [titleText, setTitleText] = useState("Reminisce");
@@ -369,21 +365,31 @@ export default function App() {
   }, [selectedPeriod, scrollProgress, periods]);
 
   const loadPeriodById = useCallback(async (id: number) => {
-    // Check cache first
+    // Check cache first - if we have prefetched data, use it immediately
     const cached = periodCache.current.get(id);
-    if (cached) {
+    if (cached?.prefetchedTopMessages) {
       setSelectedPeriod(cached);
       return;
     }
 
-    setLoading(true);
+    setIsTransitioning(true);
     try {
-      const data = await fetchPeriod(id);
-      periodCache.current.set(id, data);
-      setSelectedPeriod(data);
+      // Fetch period and top messages in parallel
+      const [periodData, topMessagesData] = await Promise.all([
+        cached || fetchPeriod(id),
+        fetchTopMessages(id, 10),
+      ]);
+      
+      const fullData: PeriodWithImages = {
+        ...periodData,
+        prefetchedTopMessages: topMessagesData,
+      };
+      periodCache.current.set(id, fullData);
+      setSelectedPeriod(fullData);
     } catch (e) {
       setError("Failed to load period details");
     } finally {
+      setIsTransitioning(false);
       setLoading(false);
     }
   }, []);
@@ -488,8 +494,8 @@ export default function App() {
       const data = await fetchPeriods(periodType);
       setPeriods(data);
       setSelectedPeriod(null);
-      // Preload all periods with summaries in background
-      preloadAllPeriods(data);
+      // Preload all periods with summaries in background (toggle on/off here)
+      // preloadAllPeriods(data);
     } catch (e) {
       setError("Failed to load periods");
     } finally {
@@ -509,8 +515,17 @@ export default function App() {
       
       Promise.all(
         batch.map((p) =>
-          fetchPeriod(p.id)
-            .then((data) => periodCache.current.set(p.id, data))
+          Promise.all([
+            fetchPeriod(p.id),
+            fetchTopMessages(p.id, 10),
+          ])
+            .then(([periodData, topMessagesData]) => {
+              const fullData: PeriodWithImages = {
+                ...periodData,
+                prefetchedTopMessages: topMessagesData,
+              };
+              periodCache.current.set(p.id, fullData);
+            })
             .catch(() => {})
         )
       ).then(() => {
@@ -543,21 +558,31 @@ export default function App() {
     // Scroll main pane to top
     mainRef.current?.scrollTo({ top: 0 });
     
-    // Check cache first
+    // Check cache first - if we have prefetched data, use it immediately
     const cached = periodCache.current.get(period.id);
-    if (cached) {
+    if (cached?.prefetchedTopMessages) {
       setSelectedPeriod(cached);
       return;
     }
 
-    setLoading(true);
+    setIsTransitioning(true);
     try {
-      const data = await fetchPeriod(period.id);
-      periodCache.current.set(period.id, data);
-      setSelectedPeriod(data);
+      // Fetch period and top messages in parallel
+      const [periodData, topMessagesData] = await Promise.all([
+        cached || fetchPeriod(period.id),
+        fetchTopMessages(period.id, 10),
+      ]);
+      
+      const fullData: PeriodWithImages = {
+        ...periodData,
+        prefetchedTopMessages: topMessagesData,
+      };
+      periodCache.current.set(period.id, fullData);
+      setSelectedPeriod(fullData);
     } catch (e) {
       setError("Failed to load period details");
     } finally {
+      setIsTransitioning(false);
       setLoading(false);
     }
   }
@@ -645,6 +670,7 @@ export default function App() {
           <header style={styles.header}>
             <h1 style={styles.title} onClick={goToJuly2020}>{titleText}</h1>
           </header>
+
           {selectedPeriod ? (
             (() => {
               const layout = isNarrowScreen ? 3 : selectLayout(selectedPeriod.title || selectedPeriod.label);
@@ -652,32 +678,38 @@ export default function App() {
               const { overview, rest } = splitSummary(selectedPeriod.summary || "");
 
               return (
-                <article style={styles.article}>
+                <article style={{ ...styles.article, opacity: isTransitioning ? 0 : 1, transition: "opacity 0.2s ease-out" }}>
                   {layout === 1 && (
                     <Layout1
+                      key={selectedPeriod.id}
                       period={selectedPeriod}
                       overview={overview}
                       images={images}
                       onImageClick={setGalleryImageId}
                       periodId={selectedPeriod.id}
+                      prefetchedTopMessages={selectedPeriod.prefetchedTopMessages}
                     />
                   )}
                   {layout === 2 && (
                     <Layout2
+                      key={selectedPeriod.id}
                       period={selectedPeriod}
                       overview={overview}
                       images={images}
                       onImageClick={setGalleryImageId}
                       periodId={selectedPeriod.id}
+                      prefetchedTopMessages={selectedPeriod.prefetchedTopMessages}
                     />
                   )}
                   {layout === 3 && (
                     <Layout3
+                      key={selectedPeriod.id}
                       period={selectedPeriod}
                       overview={overview}
                       images={images}
                       onImageClick={setGalleryImageId}
                       periodId={selectedPeriod.id}
+                      prefetchedTopMessages={selectedPeriod.prefetchedTopMessages}
                     />
                   )}
 
@@ -852,6 +884,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     minHeight: 0,
     scrollbarWidth: "none",
     msOverflowStyle: "none",
+    position: "relative" as const,
   },
   article: {
     paddingTop: "30px",
@@ -1025,4 +1058,5 @@ const styles: { [key: string]: React.CSSProperties } = {
     objectFit: "cover" as const,
     marginBottom: "8px",
   },
+
 };

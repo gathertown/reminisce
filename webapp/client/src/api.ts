@@ -25,6 +25,8 @@ export interface ImageRecord {
 
 export interface PeriodWithImages extends Period {
   images: ImageRecord[];
+  // Pre-fetched top messages data for coordinated loading
+  prefetchedTopMessages?: TopMessagesResponse;
 }
 
 const API_BASE = "/api";

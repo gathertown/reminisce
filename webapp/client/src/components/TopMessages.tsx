@@ -112,16 +112,17 @@ function MessageCard({ msg, users, emojiMap, onNavigate }: MessageCardProps) {
 interface Props {
   periodId: number;
   fullWidth?: boolean;
+  prefetchedData?: { messages: TopMessage[]; users: UsersMap };
 }
 
 
 
-export default function TopMessages({ periodId, fullWidth = false }: Props) {
-  const [messages, setMessages] = useState<TopMessage[]>([]);
-  const [users, setUsers] = useState<UsersMap>({});
+export default function TopMessages({ periodId, fullWidth = false, prefetchedData }: Props) {
+  const [messages, setMessages] = useState<TopMessage[]>(prefetchedData?.messages || []);
+  const [users, setUsers] = useState<UsersMap>(prefetchedData?.users || {});
   const [emojiMap, setEmojiMap] = useState<EmojiMap>({});
-  const [loading, setLoading] = useState(true);
-  const [hasLoaded, setHasLoaded] = useState(false);
+  const [loading, setLoading] = useState(!prefetchedData);
+  const [hasLoaded, setHasLoaded] = useState(!!prefetchedData);
   const [sortBy, setSortBy] = useState<SortBy>("reactions");
   const [isWideScreen, setIsWideScreen] = useState(window.innerWidth >= 900);
 
@@ -131,21 +132,37 @@ export default function TopMessages({ periodId, fullWidth = false }: Props) {
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
+  // Reset state when prefetched data changes (new period loaded)
   useEffect(() => {
+    if (prefetchedData) {
+      setMessages(prefetchedData.messages);
+      setUsers(prefetchedData.users);
+      setHasLoaded(true);
+      setLoading(false);
+      setSortBy("reactions"); // Reset to default sort
+    }
+  }, [prefetchedData]);
+
+  // Fetch emoji map once
+  useEffect(() => {
+    fetchEmoji().then(setEmojiMap);
+  }, []);
+
+  // Fetch messages when sort changes (or if no prefetched data)
+  useEffect(() => {
+    // Skip if we have prefetched data and sort is still default
+    if (prefetchedData && sortBy === "reactions") return;
+    
     setLoading(true);
-    Promise.all([
-      fetchTopMessages(periodId, 5, sortBy),
-      fetchEmoji(),
-    ])
-      .then(([response, emoji]) => {
+    fetchTopMessages(periodId, 5, sortBy)
+      .then((response) => {
         setMessages(response.messages);
         setUsers(response.users);
-        setEmojiMap(emoji);
         setHasLoaded(true);
       })
       .catch(() => setMessages([]))
       .finally(() => setLoading(false));
-  }, [periodId, sortBy]);
+  }, [periodId, sortBy, prefetchedData]);
 
   // Initial loading state
   if (!hasLoaded && loading) {

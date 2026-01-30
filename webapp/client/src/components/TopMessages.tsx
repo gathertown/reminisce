@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { fetchTopMessages, fetchEmoji, type TopMessage, type EmojiMap, type UsersMap, type SortBy } from "../api";
 import { getSlackMessageUrl } from "../company";
 import MessageCard from "./MessageCard";
@@ -19,12 +19,28 @@ export default function TopMessages({ periodId, fullWidth = false, prefetchedDat
   const [hasLoaded, setHasLoaded] = useState(!!prefetchedData);
   const [sortBy, setSortBy] = useState<SortBy>("reactions");
   const [isWideScreen, setIsWideScreen] = useState(window.innerWidth >= 900);
+  const [expandedMessageId, setExpandedMessageId] = useState<number | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleResize = () => setIsWideScreen(window.innerWidth >= 900);
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
   }, []);
+
+  // Collapse expanded message when clicking outside
+  useEffect(() => {
+    if (expandedMessageId === null) return;
+    
+    const handleClick = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setExpandedMessageId(null);
+      }
+    };
+    
+    document.addEventListener("click", handleClick);
+    return () => document.removeEventListener("click", handleClick);
+  }, [expandedMessageId]);
 
   // Reset state when prefetched data changes (new period loaded)
   useEffect(() => {
@@ -73,7 +89,7 @@ export default function TopMessages({ periodId, fullWidth = false, prefetchedDat
   }
 
   return (
-    <div style={{ ...styles.container, ...(fullWidth ? styles.containerFullWidth : {}) }}>
+    <div ref={containerRef} style={{ ...styles.container, ...(fullWidth ? styles.containerFullWidth : {}) }}>
       <div style={styles.header}>
         <h3 style={styles.title}>Top Messages</h3>
         <div style={styles.sortToggle}>
@@ -103,6 +119,8 @@ export default function TopMessages({ periodId, fullWidth = false, prefetchedDat
             users={users}
             emojiMap={emojiMap}
             onNavigate={() => window.open(getSlackMessageUrl(msg.channel_id, msg.ts), "_blank")}
+            expanded={expandedMessageId === msg.id}
+            onExpandedChange={(expanded) => setExpandedMessageId(expanded ? msg.id : null)}
           />
         ))}
       </div>

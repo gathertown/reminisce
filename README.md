@@ -2,15 +2,13 @@
   <img src="docs/assets/logo.png" alt="Reminisce" width="200" />
 </p>
 
-<h3 align="center">Relive your company's journey, one chapter at a time</h3>
+<p align="center">AI-powered retrospectives from your Slack history.<br/>Transform years of conversations into a beautiful, browsable timeline of your team's story.</p>
 
 <p align="center">
   <img src="docs/assets/demo.gif" alt="Reminisce Demo" width="700" />
 </p>
 
 ---
-
-AI-powered retrospectives from your Slack history. Transform years of conversations into a beautiful, browsable timeline of your team's story.
 
 ## Prerequisites
 

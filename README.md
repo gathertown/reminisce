@@ -1,4 +1,6 @@
-<h1 align="center">Reminisce</h1>
+<p align="center">
+  <img src="docs/assets/logo.png" alt="Reminisce" width="200" />
+</p>
 
 <h3 align="center">Relive your company's journey, one chapter at a time</h3>
 

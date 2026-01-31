@@ -1,6 +1,14 @@
-# Reminisce
+<h1 align="center">Reminisce</h1>
 
-A Slack archive viewer that generates AI-powered summaries of your team's history, organized by time periods (weeks, months, quarters).
+<h3 align="center">Relive your company's journey, one chapter at a time</h3>
+
+<p align="center">
+  <img src="docs/assets/demo.gif" alt="Reminisce Demo" width="700" />
+</p>
+
+---
+
+AI-powered retrospectives from your Slack history. Transform years of conversations into a beautiful, browsable timeline of your team's story.
 
 ## Prerequisites
 

@@ -57,19 +57,8 @@ export default function SearchPage() {
     from: string = fromDate,
     to: string = toDate
   ) => {
-    const hasQuery = searchQuery.trim().length > 0;
-    const hasDateFilter = from || to;
-
-    // Require either a search query or date filters
-    if (!hasQuery && !hasDateFilter) {
-      setMessages([]);
-      setTotal(0);
-      setSearchedQuery("");
-      return;
-    }
-
     setLoading(true);
-    setSearchedQuery(searchQuery || `${from || ""}${from && to ? " to " : ""}${to || ""}`);
+    setSearchedQuery(searchQuery || (from || to ? `${from || ""}${from && to ? " to " : ""}${to || ""}` : "all"));
     try {
       const response = await searchMessages(searchQuery, {
         limit: PAGE_SIZE,

@@ -428,12 +428,6 @@ app.get("/api/search", (c) => {
   const toDate = c.req.query("to_date") || "";
 
   const hasQuery = query.trim().length > 0;
-  const hasDateFilter = fromDate || toDate;
-
-  // Require either a search query or date filters
-  if (!hasQuery && !hasDateFilter) {
-    return c.json({ messages: [], users: {}, total: 0 });
-  }
 
   const db = getDb();
 

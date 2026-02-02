@@ -79,11 +79,11 @@ export default function SearchPage() {
   }, [sortBy, fromDate, toDate]);
 
   const loadMore = useCallback(async () => {
-    if (loadingMore || !searchedQuery || messages.length >= total) return;
+    if (loadingMore || messages.length >= total) return;
 
     setLoadingMore(true);
     try {
-      const response = await searchMessages(searchedQuery, {
+      const response = await searchMessages(query, {
         limit: PAGE_SIZE,
         offset: messages.length,
         sortBy,
@@ -98,13 +98,11 @@ export default function SearchPage() {
     } finally {
       setLoadingMore(false);
     }
-  }, [loadingMore, searchedQuery, messages.length, total, sortBy, fromDate, toDate]);
+  }, [loadingMore, query, messages.length, total, sortBy, fromDate, toDate]);
 
   const handleSortChange = (newSort: SortBy) => {
     setSortBy(newSort);
-    if (searchedQuery) {
-      handleSearch(searchedQuery, newSort, fromDate, toDate);
-    }
+    handleSearch(query, newSort, fromDate, toDate);
   };
 
   // Animate title on scroll and infinite scroll detection (combined for efficiency)

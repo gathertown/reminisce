@@ -427,7 +427,11 @@ app.get("/api/search", (c) => {
   const fromDate = c.req.query("from_date") || "";
   const toDate = c.req.query("to_date") || "";
 
-  if (!query.trim()) {
+  const hasQuery = query.trim().length > 0;
+  const hasDateFilter = fromDate || toDate;
+
+  // Require either a search query or date filters
+  if (!hasQuery && !hasDateFilter) {
     return c.json({ messages: [], users: {}, total: 0 });
   }
 
@@ -435,22 +439,25 @@ app.get("/api/search", (c) => {
 
   // Parse Google-style search syntax and convert to FTS5
   // Supports: "exact phrase", -exclude, -"exclude phrase"
-  const tokens: string[] = [];
-  const regex = /(-?"[^"]+"|[^\s]+)/g;
-  let match;
-  while ((match = regex.exec(query)) !== null) {
-    const token = match[1];
-    if (token.startsWith('-"') && token.endsWith('"')) {
-      // -"phrase" → NOT "phrase"
-      tokens.push('NOT ' + token.slice(1));
-    } else if (token.startsWith('-')) {
-      // -word → NOT word
-      tokens.push('NOT ' + token.slice(1));
-    } else {
-      tokens.push(token);
+  let ftsQuery = "";
+  if (hasQuery) {
+    const tokens: string[] = [];
+    const regex = /(-?"[^"]+"|[^\s]+)/g;
+    let match;
+    while ((match = regex.exec(query)) !== null) {
+      const token = match[1];
+      if (token.startsWith('-"') && token.endsWith('"')) {
+        // -"phrase" → NOT "phrase"
+        tokens.push('NOT ' + token.slice(1));
+      } else if (token.startsWith('-')) {
+        // -word → NOT word
+        tokens.push('NOT ' + token.slice(1));
+      } else {
+        tokens.push(token);
+      }
     }
+    ftsQuery = tokens.join(' ');
   }
-  const ftsQuery = tokens.join(' ');
 
   let orderBy: string;
   if (sortBy === "replies") {
@@ -472,64 +479,109 @@ app.get("/api/search", (c) => {
     dateConditions.push("m.date <= ?");
     dateParams.push(toDate);
   }
-  const dateFilter = dateConditions.length > 0 ? " AND " + dateConditions.join(" AND ") : "";
+
+  // Build laugh emoji filter for the subquery
+  const laughEmojiPlaceholders = LAUGH_EMOJIS.map(() => '?').join(',');
 
   try {
-    // Get total count using FTS5
-    const countResult = db.prepare(`
-      SELECT COUNT(*) as total
-      FROM messages_fts
-      INNER JOIN messages m ON m.id = messages_fts.rowid
-      WHERE messages_fts MATCH ?${dateFilter}
-    `).get(ftsQuery, ...dateParams) as { total: number };
+    let countResult: { total: number };
+    let messages: Array<{
+      id: number;
+      text: string;
+      ts: string;
+      date: string;
+      channel_id: string;
+      reply_count: number;
+      user_id: string;
+      real_name: string | null;
+      display_name: string | null;
+      image_url: string | null;
+      reaction_count: number;
+    }>;
 
-    // Build laugh emoji filter for the subquery
-    const laughEmojiPlaceholders = LAUGH_EMOJIS.map(() => '?').join(',');
+    if (hasQuery) {
+      // Use FTS5 for text search
+      const dateFilter = dateConditions.length > 0 ? " AND " + dateConditions.join(" AND ") : "";
 
-    // Get messages with reaction counts, sorted by reactions, replies, or laughs
-    const messages = db.prepare(`
-    SELECT
-      m.id,
-      m.text,
-      m.ts,
-      m.date,
-      m.channel_id,
-      m.reply_count,
-      u.id as user_id,
-      u.real_name,
-      u.display_name,
-      u.image_url,
-      COALESCE(rc.reaction_count, 0) as reaction_count
-    FROM messages_fts
-    INNER JOIN messages m ON m.id = messages_fts.rowid
-    LEFT JOIN users u ON m.user_id = u.id
-    LEFT JOIN (
-      SELECT message_id, COUNT(*) as reaction_count
-      FROM reactions
-      GROUP BY message_id
-    ) rc ON rc.message_id = m.id
-    LEFT JOIN (
-      SELECT message_id, COUNT(*) as laugh_count
-      FROM reactions
-      WHERE emoji IN (${laughEmojiPlaceholders})
-      GROUP BY message_id
-    ) lc ON lc.message_id = m.id
-    WHERE messages_fts MATCH ?${dateFilter}
-    ORDER BY ${orderBy}, m.date DESC
-    LIMIT ? OFFSET ?
-  `).all(...LAUGH_EMOJIS, ftsQuery, ...dateParams, limit, offset) as Array<{
-    id: number;
-    text: string;
-    ts: string;
-    date: string;
-    channel_id: string;
-    reply_count: number;
-    user_id: string;
-    real_name: string | null;
-    display_name: string | null;
-    image_url: string | null;
-    reaction_count: number;
-  }>;
+      countResult = db.prepare(`
+        SELECT COUNT(*) as total
+        FROM messages_fts
+        INNER JOIN messages m ON m.id = messages_fts.rowid
+        WHERE messages_fts MATCH ?${dateFilter}
+      `).get(ftsQuery, ...dateParams) as { total: number };
+
+      messages = db.prepare(`
+        SELECT
+          m.id,
+          m.text,
+          m.ts,
+          m.date,
+          m.channel_id,
+          m.reply_count,
+          u.id as user_id,
+          u.real_name,
+          u.display_name,
+          u.image_url,
+          COALESCE(rc.reaction_count, 0) as reaction_count
+        FROM messages_fts
+        INNER JOIN messages m ON m.id = messages_fts.rowid
+        LEFT JOIN users u ON m.user_id = u.id
+        LEFT JOIN (
+          SELECT message_id, COUNT(*) as reaction_count
+          FROM reactions
+          GROUP BY message_id
+        ) rc ON rc.message_id = m.id
+        LEFT JOIN (
+          SELECT message_id, COUNT(*) as laugh_count
+          FROM reactions
+          WHERE emoji IN (${laughEmojiPlaceholders})
+          GROUP BY message_id
+        ) lc ON lc.message_id = m.id
+        WHERE messages_fts MATCH ?${dateFilter}
+        ORDER BY ${orderBy}, m.date DESC
+        LIMIT ? OFFSET ?
+      `).all(...LAUGH_EMOJIS, ftsQuery, ...dateParams, limit, offset) as typeof messages;
+    } else {
+      // Date-only search without FTS
+      const dateFilter = dateConditions.length > 0 ? "WHERE " + dateConditions.join(" AND ") : "";
+
+      countResult = db.prepare(`
+        SELECT COUNT(*) as total
+        FROM messages m
+        ${dateFilter}
+      `).get(...dateParams) as { total: number };
+
+      messages = db.prepare(`
+        SELECT
+          m.id,
+          m.text,
+          m.ts,
+          m.date,
+          m.channel_id,
+          m.reply_count,
+          u.id as user_id,
+          u.real_name,
+          u.display_name,
+          u.image_url,
+          COALESCE(rc.reaction_count, 0) as reaction_count
+        FROM messages m
+        LEFT JOIN users u ON m.user_id = u.id
+        LEFT JOIN (
+          SELECT message_id, COUNT(*) as reaction_count
+          FROM reactions
+          GROUP BY message_id
+        ) rc ON rc.message_id = m.id
+        LEFT JOIN (
+          SELECT message_id, COUNT(*) as laugh_count
+          FROM reactions
+          WHERE emoji IN (${laughEmojiPlaceholders})
+          GROUP BY message_id
+        ) lc ON lc.message_id = m.id
+        ${dateFilter}
+        ORDER BY ${orderBy}, m.date DESC
+        LIMIT ? OFFSET ?
+      `).all(...LAUGH_EMOJIS, ...dateParams, limit, offset) as typeof messages;
+    }
 
   // Get reactions and files for each message
   const result = messages.map((msg) => {

@@ -224,7 +224,7 @@ export default function SearchPage() {
               <div style={styles.results}>
                 <div style={styles.resultsHeader}>
                   <p style={styles.resultCount}>
-                    {total} result{total !== 1 ? "s" : ""} found
+                    {total > 100000 ? "More than 100,000" : total.toLocaleString()} result{total !== 1 ? "s" : ""} found
                   </p>
                   <div style={styles.sortToggle}>
                     <span style={styles.sortLabel}>Sort by:</span>
@@ -272,7 +272,7 @@ export default function SearchPage() {
                   )}
                   {!loadingMore && messages.length < total && (
                     <p style={styles.moreAvailable}>
-                      Showing {messages.length} of {total} results
+                      Showing {messages.length.toLocaleString()} of {total > 100000 ? "100,000+" : total.toLocaleString()} results
                     </p>
                   )}
                 </div>

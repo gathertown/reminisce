@@ -76,86 +76,87 @@ export default function MessageCard({ msg, users, emojiMap, onNavigate, compact 
   };
 
   return (
-    <div
-      style={{ ...styles.message, position: "relative" as const, cursor: isClickable || isExpandable ? "pointer" : "default" }}
-      className={getClassName()}
-      data-message-id={messageId}
-      onClick={handleClick}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => { setIsHovered(false); setJustExpanded(false); }}
-    >
-      {isClickable && isHovered && (
-        <div style={styles.clickToOpenLabel}>Open in Slack</div>
-      )}
-      {isExpandable && isHovered && (
-        <div style={styles.expandLabel}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="15 3 21 3 21 9" />
-            <polyline points="9 21 3 21 3 15" />
-            <line x1="21" y1="3" x2="14" y2="10" />
-            <line x1="3" y1="21" x2="10" y2="14" />
-          </svg>
-        </div>
-      )}
-      <div style={styles.messageHeader}>
-        <img
-          src={msg.image_url || "https://ca.slack-edge.com/T017NA5LEV9-USLACKBOT-sv41d8cd98f0-48"}
-          alt=""
-          style={styles.avatar}
-          onError={(e) => {
-            (e.target as HTMLImageElement).src =
-              "https://ca.slack-edge.com/T017NA5LEV9-USLACKBOT-sv41d8cd98f0-48";
-          }}
-        />
-        <div style={styles.userInfo}>
-          <span style={styles.userName}>
-            {msg.display_name || msg.real_name || "Unknown"}
-          </span>
-          <span style={styles.metaRow}>
-            {msg.channel_id && <span style={styles.channel}>#{msg.channel_id}</span>}
-            {msg.date && <span style={styles.date}>{new Date(msg.date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>}
-          </span>
-        </div>
-      </div>
+    <div style={styles.wrapper} data-message-id={messageId}>
       <div
-        style={{
-          ...styles.messageTextWrapper,
-          maxHeight: isExpanded ? (maxExpandedHeight === "none" ? "none" : `${maxExpandedHeight}px`) : `${maxHeight}px`,
-          overflowY: isExpanded && maxExpandedHeight !== "none" ? "auto" : "hidden",
-        }}
+        style={{ ...styles.message, position: "relative" as const, cursor: isClickable || isExpandable ? "pointer" : "default" }}
+        className={getClassName()}
+        onClick={handleClick}
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => { setIsHovered(false); setJustExpanded(false); }}
       >
-        <div ref={contentRef} style={styles.messageText}>
-          <SlackMessage text={msg.text || ""} users={users} emojiMap={emojiMap} />
+        {isClickable && isHovered && (
+          <div style={styles.clickToOpenLabel}>Open in Slack</div>
+        )}
+        {isExpandable && isHovered && (
+          <div style={styles.expandLabel}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="15 3 21 3 21 9" />
+              <polyline points="9 21 3 21 3 15" />
+              <line x1="21" y1="3" x2="14" y2="10" />
+              <line x1="3" y1="21" x2="10" y2="14" />
+            </svg>
+          </div>
+        )}
+        <div style={styles.messageHeader}>
+          <img
+            src={msg.image_url || "https://ca.slack-edge.com/T017NA5LEV9-USLACKBOT-sv41d8cd98f0-48"}
+            alt=""
+            style={styles.avatar}
+            onError={(e) => {
+              (e.target as HTMLImageElement).src =
+                "https://ca.slack-edge.com/T017NA5LEV9-USLACKBOT-sv41d8cd98f0-48";
+            }}
+          />
+          <div style={styles.userInfo}>
+            <span style={styles.userName}>
+              {msg.display_name || msg.real_name || "Unknown"}
+            </span>
+            <span style={styles.metaRow}>
+              {msg.channel_id && <span style={styles.channel}>#{msg.channel_id}</span>}
+              {msg.date && <span style={styles.date}>{new Date(msg.date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>}
+            </span>
+          </div>
         </div>
-        {showGradient && (
-          <div style={{
-            ...styles.gradientOverlay,
-            background: isHovered
-              ? "linear-gradient(transparent 0%, rgba(255,255,255,0.95) 70%, #fff 100%)"
-              : "linear-gradient(transparent 0%, rgba(255,255,255,0.8) 60%, #fff 100%)",
-          }} />
+        <div
+          style={{
+            ...styles.messageTextWrapper,
+            maxHeight: isExpanded ? (maxExpandedHeight === "none" ? "none" : `${maxExpandedHeight}px`) : `${maxHeight}px`,
+            overflowY: isExpanded && maxExpandedHeight !== "none" ? "auto" : "hidden",
+          }}
+        >
+          <div ref={contentRef} style={styles.messageText}>
+            <SlackMessage text={msg.text || ""} users={users} emojiMap={emojiMap} />
+          </div>
+          {showGradient && (
+            <div style={{
+              ...styles.gradientOverlay,
+              background: isHovered
+                ? "linear-gradient(transparent 0%, rgba(255,255,255,0.95) 70%, #fff 100%)"
+                : "linear-gradient(transparent 0%, rgba(255,255,255,0.8) 60%, #fff 100%)",
+            }} />
+          )}
+        </div>
+        {(reactions.length > 0 || (msg.reply_count != null && msg.reply_count > 0)) && (
+          <div style={styles.reactions}>
+            {msg.reply_count != null && msg.reply_count > 0 && (
+              <span style={styles.replyCount}>
+                {msg.reply_count} {msg.reply_count === 1 ? "reply" : "replies"}
+              </span>
+            )}
+            {reactions.slice(0, 8).map((r) => (
+              <span key={r.emoji} style={styles.reaction}>
+                <EmojiDisplay name={r.emoji} emojiMap={emojiMap} />
+                <span style={styles.reactionCount}>{r.count}</span>
+              </span>
+            ))}
+            {reactions.length > 8 && (
+              <span style={styles.moreReactions}>
+                +{reactions.length - 8} more
+              </span>
+            )}
+          </div>
         )}
       </div>
-      {(reactions.length > 0 || (msg.reply_count != null && msg.reply_count > 0)) && (
-        <div style={styles.reactions}>
-          {msg.reply_count != null && msg.reply_count > 0 && (
-            <span style={styles.replyCount}>
-              {msg.reply_count} {msg.reply_count === 1 ? "reply" : "replies"}
-            </span>
-          )}
-          {reactions.slice(0, 8).map((r) => (
-            <span key={r.emoji} style={styles.reaction}>
-              <EmojiDisplay name={r.emoji} emojiMap={emojiMap} />
-              <span style={styles.reactionCount}>{r.count}</span>
-            </span>
-          ))}
-          {reactions.length > 8 && (
-            <span style={styles.moreReactions}>
-              +{reactions.length - 8} more
-            </span>
-          )}
-        </div>
-      )}
       {files.length > 0 && (
         <div style={styles.imageCarousel}>
           {files.map((file, index) => (
@@ -164,10 +165,7 @@ export default function MessageCard({ msg, users, emojiMap, onNavigate, compact 
               src={getImageProxyUrl(file.url_private)}
               alt={file.name || "Image"}
               style={styles.carouselImage}
-              onClick={(e) => {
-                e.stopPropagation();
-                onImageClick?.(index);
-              }}
+              onClick={() => onImageClick?.(index)}
               onError={(e) => {
                 (e.target as HTMLImageElement).style.display = "none";
               }}
@@ -180,13 +178,15 @@ export default function MessageCard({ msg, users, emojiMap, onNavigate, compact 
 }
 
 const styles: { [key: string]: React.CSSProperties } = {
+  wrapper: {
+    marginBottom: "16px",
+    breakInside: "avoid" as const,
+  },
   message: {
     background: "#fff",
     borderRadius: "6px",
     padding: "16px",
     border: "1px solid #e8e8e8",
-    breakInside: "avoid" as const,
-    marginBottom: "16px",
     cursor: "pointer",
   },
   clickToOpenLabel: {
@@ -307,10 +307,6 @@ const styles: { [key: string]: React.CSSProperties } = {
   imageCarousel: {
     display: "flex",
     overflowX: "auto",
-    marginTop: "12px",
-    marginLeft: "-16px",
-    marginRight: "-16px",
-    marginBottom: "-16px",
     scrollbarWidth: "none",
     msOverflowStyle: "none",
   },

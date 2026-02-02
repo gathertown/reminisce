@@ -407,12 +407,23 @@ app.get("/api/users/emoji-stats", (c) => {
   return c.json(result);
 });
 
+// Laugh-adjacent emoji names for sorting by laughs
+const LAUGH_EMOJIS = [
+  // Custom Gather emojis
+  'blob-lmao', 'blob_rofl', 'emily-lol', 'evil-giggle', 'evil-giggle2',
+  'jake-laugh', 'jingsongjoy', 'joy-head', 'joy-insideout', 'joy-intensifies',
+  'laughcry', 'lol', 'lol2', 'lolsob', 'trolol',
+  // Unicode emoji names
+  'laughing', 'joy', 'joy_cat', 'rolling_on_the_floor_laughing', 'rofl',
+  'grin', 'sweat_smile', 'smile', 'smiley', 'grinning',
+];
+
 // Search messages with full-text search
 app.get("/api/search", (c) => {
   const query = c.req.query("q") || "";
   const limit = parseInt(c.req.query("limit") || "50");
   const offset = parseInt(c.req.query("offset") || "0");
-  const sortBy = c.req.query("sort_by") || "reactions"; // "reactions" or "replies"
+  const sortBy = c.req.query("sort_by") || "reactions"; // "reactions", "replies", or "laughs"
   const fromDate = c.req.query("from_date") || "";
   const toDate = c.req.query("to_date") || "";
 
@@ -441,9 +452,14 @@ app.get("/api/search", (c) => {
   }
   const ftsQuery = tokens.join(' ');
 
-  const orderBy = sortBy === "replies"
-    ? "m.reply_count DESC, COALESCE(rc.reaction_count, 0) DESC"
-    : "COALESCE(rc.reaction_count, 0) DESC, m.reply_count DESC";
+  let orderBy: string;
+  if (sortBy === "replies") {
+    orderBy = "m.reply_count DESC, COALESCE(rc.reaction_count, 0) DESC";
+  } else if (sortBy === "laughs") {
+    orderBy = "COALESCE(lc.laugh_count, 0) DESC, COALESCE(rc.reaction_count, 0) DESC";
+  } else {
+    orderBy = "COALESCE(rc.reaction_count, 0) DESC, m.reply_count DESC";
+  }
 
   // Build date filter conditions
   const dateConditions: string[] = [];
@@ -467,7 +483,10 @@ app.get("/api/search", (c) => {
       WHERE messages_fts MATCH ?${dateFilter}
     `).get(ftsQuery, ...dateParams) as { total: number };
 
-    // Get messages with reaction counts, sorted by reactions or replies
+    // Build laugh emoji filter for the subquery
+    const laughEmojiPlaceholders = LAUGH_EMOJIS.map(() => '?').join(',');
+
+    // Get messages with reaction counts, sorted by reactions, replies, or laughs
     const messages = db.prepare(`
     SELECT
       m.id,
@@ -489,10 +508,16 @@ app.get("/api/search", (c) => {
       FROM reactions
       GROUP BY message_id
     ) rc ON rc.message_id = m.id
+    LEFT JOIN (
+      SELECT message_id, COUNT(*) as laugh_count
+      FROM reactions
+      WHERE emoji IN (${laughEmojiPlaceholders})
+      GROUP BY message_id
+    ) lc ON lc.message_id = m.id
     WHERE messages_fts MATCH ?${dateFilter}
     ORDER BY ${orderBy}, m.date DESC
     LIMIT ? OFFSET ?
-  `).all(ftsQuery, ...dateParams, limit, offset) as Array<{
+  `).all(...LAUGH_EMOJIS, ftsQuery, ...dateParams, limit, offset) as Array<{
     id: number;
     text: string;
     ts: string;

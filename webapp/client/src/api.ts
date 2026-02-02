@@ -84,7 +84,7 @@ export interface TopMessagesResponse {
   users: UsersMap;
 }
 
-export type SortBy = "reactions" | "replies";
+export type SortBy = "reactions" | "replies" | "laughs";
 
 export async function fetchTopMessages(periodId: number, limit = 5, sortBy: SortBy = "reactions"): Promise<TopMessagesResponse> {
   const response = await fetch(`${API_BASE}/periods/${periodId}/top-messages?limit=${limit}&sort_by=${sortBy}`);

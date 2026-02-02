@@ -474,8 +474,19 @@ app.get("/api/search", (c) => {
     dateParams.push(toDate);
   }
 
-  // Build laugh emoji filter for the subquery
+  // Build laugh emoji filter for the subquery (only when sorting by laughs)
+  const needsLaughJoin = sortBy === "laughs";
   const laughEmojiPlaceholders = LAUGH_EMOJIS.map(() => '?').join(',');
+  const laughJoin = needsLaughJoin ? `
+        LEFT JOIN (
+          SELECT message_id, COUNT(*) as laugh_count
+          FROM reactions
+          WHERE emoji IN (${laughEmojiPlaceholders})
+          GROUP BY message_id
+        ) lc ON lc.message_id = m.id` : "";
+
+  // Cap count queries at 100k to avoid slow full table scans
+  const COUNT_CAP = 100000;
 
   try {
     let countResult: { total: number };
@@ -504,6 +515,10 @@ app.get("/api/search", (c) => {
         WHERE messages_fts MATCH ?${dateFilter}
       `).get(ftsQuery, ...dateParams) as { total: number };
 
+      const queryParams = needsLaughJoin
+        ? [...LAUGH_EMOJIS, ftsQuery, ...dateParams, limit, offset]
+        : [ftsQuery, ...dateParams, limit, offset];
+
       messages = db.prepare(`
         SELECT
           m.id,
@@ -524,26 +539,35 @@ app.get("/api/search", (c) => {
           SELECT message_id, COUNT(*) as reaction_count
           FROM reactions
           GROUP BY message_id
-        ) rc ON rc.message_id = m.id
-        LEFT JOIN (
-          SELECT message_id, COUNT(*) as laugh_count
-          FROM reactions
-          WHERE emoji IN (${laughEmojiPlaceholders})
-          GROUP BY message_id
-        ) lc ON lc.message_id = m.id
+        ) rc ON rc.message_id = m.id${laughJoin}
         WHERE messages_fts MATCH ?${dateFilter}
         ORDER BY ${orderBy}, m.date DESC
         LIMIT ? OFFSET ?
-      `).all(...LAUGH_EMOJIS, ftsQuery, ...dateParams, limit, offset) as typeof messages;
+      `).all(...queryParams) as typeof messages;
     } else {
-      // Date-only search without FTS
+      // No query - browse all messages
       const dateFilter = dateConditions.length > 0 ? "WHERE " + dateConditions.join(" AND ") : "";
+      const hasFilters = dateConditions.length > 0;
 
-      countResult = db.prepare(`
-        SELECT COUNT(*) as total
-        FROM messages m
-        ${dateFilter}
-      `).get(...dateParams) as { total: number };
+      // Use capped count for unfiltered queries to avoid slow COUNT(*)
+      if (hasFilters) {
+        countResult = db.prepare(`
+          SELECT COUNT(*) as total
+          FROM messages m
+          ${dateFilter}
+        `).get(...dateParams) as { total: number };
+      } else {
+        // For unfiltered, use a capped count
+        countResult = db.prepare(`
+          SELECT COUNT(*) as total FROM (
+            SELECT 1 FROM messages LIMIT ${COUNT_CAP + 1}
+          )
+        `).get() as { total: number };
+      }
+
+      const queryParams = needsLaughJoin
+        ? [...LAUGH_EMOJIS, ...dateParams, limit, offset]
+        : [...dateParams, limit, offset];
 
       messages = db.prepare(`
         SELECT
@@ -564,17 +588,11 @@ app.get("/api/search", (c) => {
           SELECT message_id, COUNT(*) as reaction_count
           FROM reactions
           GROUP BY message_id
-        ) rc ON rc.message_id = m.id
-        LEFT JOIN (
-          SELECT message_id, COUNT(*) as laugh_count
-          FROM reactions
-          WHERE emoji IN (${laughEmojiPlaceholders})
-          GROUP BY message_id
-        ) lc ON lc.message_id = m.id
+        ) rc ON rc.message_id = m.id${laughJoin}
         ${dateFilter}
         ORDER BY ${orderBy}, m.date DESC
         LIMIT ? OFFSET ?
-      `).all(...LAUGH_EMOJIS, ...dateParams, limit, offset) as typeof messages;
+      `).all(...queryParams) as typeof messages;
     }
 
   // Batch fetch reactions and files for all messages (avoid N+1 queries)

@@ -3,6 +3,7 @@ import type { EmojiMap, UsersMap, FileRecord } from "../api";
 import { getImageProxyUrl } from "../api";
 import SlackMessage from "./SlackMessage";
 import EmojiDisplay from "./EmojiDisplay";
+import "../markdown.css";
 
 const MAX_MESSAGE_HEIGHT = 150;
 
@@ -165,6 +166,7 @@ export default function MessageCard({ msg, users, emojiMap, onNavigate, compact 
               src={getImageProxyUrl(file.url_private)}
               alt={file.name || "Image"}
               style={styles.carouselImage}
+              className="carousel-image"
               onClick={() => onImageClick?.(index)}
               onError={(e) => {
                 (e.target as HTMLImageElement).style.display = "none";

@@ -184,12 +184,11 @@
 
 /* Carousel image hover effect */
 .carousel-image {
-  transition: outline 0.15s ease;
-  outline: 2px solid transparent;
+  transition: opacity 0.15s ease;
 }
 
 .carousel-image:hover {
-  outline: 2px solid #272DCE;
+  opacity: 0.8;
 }
 
 

@@ -31,6 +31,22 @@ export default function SearchPage() {
     fetchEmoji().then(setEmojiMap);
   }, []);
 
+  // Collapse expanded message when clicking outside
+  useEffect(() => {
+    if (expandedMessageId === null) return;
+
+    const handleClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      const expandedCard = mainRef.current?.querySelector(`[data-message-id="${expandedMessageId}"]`);
+      if (expandedCard && !expandedCard.contains(target)) {
+        setExpandedMessageId(null);
+      }
+    };
+
+    document.addEventListener("click", handleClick, true);
+    return () => document.removeEventListener("click", handleClick, true);
+  }, [expandedMessageId]);
+
   // Keep sortByRef in sync
   useEffect(() => {
     sortByRef.current = sortBy;

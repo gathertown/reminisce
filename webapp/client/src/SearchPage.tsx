@@ -24,11 +24,17 @@ export default function SearchPage() {
   const [lightboxIndex, setLightboxIndex] = useState(0);
   const mainRef = useRef<HTMLElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout>>();
+  const sortByRef = useRef(sortBy);
 
   // Load emoji on mount
   useEffect(() => {
     fetchEmoji().then(setEmojiMap);
   }, []);
+
+  // Keep sortByRef in sync
+  useEffect(() => {
+    sortByRef.current = sortBy;
+  }, [sortBy]);
 
   // Debounced search on query or filter change
   useEffect(() => {
@@ -36,7 +42,7 @@ export default function SearchPage() {
       clearTimeout(debounceRef.current);
     }
     debounceRef.current = setTimeout(() => {
-      handleSearch(query, sortBy, fromDate, toDate);
+      handleSearch(query, sortByRef.current, fromDate, toDate);
     }, 300);
     return () => {
       if (debounceRef.current) {

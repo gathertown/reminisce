@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
-import type { EmojiMap, UsersMap } from "../api";
+import type { EmojiMap, UsersMap, FileRecord } from "../api";
+import { getImageProxyUrl } from "../api";
 import SlackMessage from "./SlackMessage";
 import EmojiDisplay from "./EmojiDisplay";
 
@@ -14,6 +15,7 @@ export interface MessageCardData {
   date?: string | null;
   reactions?: Array<{ emoji: string; count: number }>;
   reply_count?: number;
+  files?: FileRecord[];
 }
 
 interface Props {
@@ -26,9 +28,10 @@ interface Props {
   onExpandedChange?: (expanded: boolean) => void;
   maxExpandedHeight?: number | "none";
   messageId?: number;
+  onImageClick?: (fileIndex: number) => void;
 }
 
-export default function MessageCard({ msg, users, emojiMap, onNavigate, compact = false, expanded, onExpandedChange, maxExpandedHeight = "none", messageId }: Props) {
+export default function MessageCard({ msg, users, emojiMap, onNavigate, compact = false, expanded, onExpandedChange, maxExpandedHeight = "none", messageId, onImageClick }: Props) {
   const contentRef = useRef<HTMLDivElement>(null);
   const [isOverflowing, setIsOverflowing] = useState(false);
   const [internalExpanded, setInternalExpanded] = useState(false);
@@ -64,6 +67,7 @@ export default function MessageCard({ msg, users, emojiMap, onNavigate, compact 
   const isExpandable = isOverflowing && !isExpanded;
   const isClickable = (!isOverflowing || isExpanded) && !justExpanded;
   const reactions = msg.reactions || [];
+  const files = msg.files || [];
 
   const getClassName = () => {
     if (isClickable) return "slack-message-card";
@@ -150,6 +154,25 @@ export default function MessageCard({ msg, users, emojiMap, onNavigate, compact 
               +{reactions.length - 8} more
             </span>
           )}
+        </div>
+      )}
+      {files.length > 0 && (
+        <div style={styles.imageCarousel}>
+          {files.map((file, index) => (
+            <img
+              key={file.id}
+              src={getImageProxyUrl(file.url_private)}
+              alt={file.name || "Image"}
+              style={styles.carouselImage}
+              onClick={(e) => {
+                e.stopPropagation();
+                onImageClick?.(index);
+              }}
+              onError={(e) => {
+                (e.target as HTMLImageElement).style.display = "none";
+              }}
+            />
+          ))}
         </div>
       )}
     </div>
@@ -280,5 +303,21 @@ const styles: { [key: string]: React.CSSProperties } = {
     padding: "4px 8px",
     background: "#f0f0f0",
     borderRadius: "12px",
+  },
+  imageCarousel: {
+    display: "flex",
+    overflowX: "auto",
+    marginTop: "12px",
+    marginLeft: "-16px",
+    marginRight: "-16px",
+    marginBottom: "-16px",
+    scrollbarWidth: "none",
+    msOverflowStyle: "none",
+  },
+  carouselImage: {
+    height: "120px",
+    flexShrink: 0,
+    objectFit: "cover",
+    cursor: "pointer",
   },
 };

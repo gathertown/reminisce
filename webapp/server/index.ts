@@ -531,7 +531,7 @@ app.get("/api/search", (c) => {
     reaction_count: number;
   }>;
 
-  // Get reactions for each message
+  // Get reactions and files for each message
   const result = messages.map((msg) => {
     const reactions = db.prepare(`
       SELECT emoji, COUNT(*) as count
@@ -541,9 +541,17 @@ app.get("/api/search", (c) => {
       ORDER BY count DESC
     `).all(msg.id) as Array<{ emoji: string; count: number }>;
 
+    const files = db.prepare(`
+      SELECT id, url_private, name, filetype
+      FROM files
+      WHERE message_id = ?
+      AND filetype IN ('png', 'jpg', 'jpeg', 'gif', 'webp')
+    `).all(msg.id) as Array<{ id: string; url_private: string; name: string | null; filetype: string | null }>;
+
     return {
       ...msg,
       reactions,
+      files,
     };
   });
 

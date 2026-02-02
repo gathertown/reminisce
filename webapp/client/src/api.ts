@@ -60,6 +60,13 @@ export interface Reaction {
   count: number;
 }
 
+export interface FileRecord {
+  id: string;
+  url_private: string;
+  name: string | null;
+  filetype: string | null;
+}
+
 export interface TopMessage {
   id: number;
   text: string;
@@ -73,6 +80,7 @@ export interface TopMessage {
   reaction_count: number;
   reply_count: number;
   reactions: Reaction[];
+  files?: FileRecord[];
 }
 
 export interface UsersMap {

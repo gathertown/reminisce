@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { searchMessages, fetchEmoji, type TopMessage, type EmojiMap, type UsersMap, type SortBy } from "./api";
+import { searchMessages, fetchEmoji, getImageProxyUrl, type TopMessage, type EmojiMap, type UsersMap, type SortBy, type FileRecord } from "./api";
 import MessageCard from "./components/MessageCard";
 import { getSlackMessageUrl } from "./company";
 import "./markdown.css";
@@ -20,6 +20,8 @@ export default function SearchPage() {
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [expandedMessageId, setExpandedMessageId] = useState<number | null>(null);
+  const [lightboxFiles, setLightboxFiles] = useState<FileRecord[] | null>(null);
+  const [lightboxIndex, setLightboxIndex] = useState(0);
   const mainRef = useRef<HTMLElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout>>();
 
@@ -146,6 +148,29 @@ export default function SearchPage() {
     window.open(getSlackMessageUrl(msg.channel_id, msg.ts), "_blank");
   }, []);
 
+  const closeLightbox = useCallback(() => {
+    setLightboxFiles(null);
+    setLightboxIndex(0);
+  }, []);
+
+  // Lightbox keyboard navigation
+  useEffect(() => {
+    if (!lightboxFiles) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        closeLightbox();
+      } else if (e.key === "ArrowLeft" && lightboxIndex > 0) {
+        setLightboxIndex(lightboxIndex - 1);
+      } else if (e.key === "ArrowRight" && lightboxIndex < lightboxFiles.length - 1) {
+        setLightboxIndex(lightboxIndex + 1);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [lightboxFiles, lightboxIndex, closeLightbox]);
+
   return (
     <div style={styles.container}>
       <div style={styles.content}>
@@ -237,6 +262,12 @@ export default function SearchPage() {
                       expanded={expandedMessageId === msg.id}
                       onExpandedChange={(expanded) => setExpandedMessageId(expanded ? msg.id : null)}
                       messageId={msg.id}
+                      onImageClick={(index) => {
+                        if (msg.files && msg.files.length > 0) {
+                          setLightboxFiles(msg.files);
+                          setLightboxIndex(index);
+                        }
+                      }}
                     />
                   ))}
                   {loadingMore && (
@@ -257,6 +288,40 @@ export default function SearchPage() {
           </div>
         </main>
       </div>
+      {lightboxFiles && lightboxFiles.length > 0 && (
+        <div style={styles.lightbox} onClick={closeLightbox}>
+          {lightboxIndex > 0 && (
+            <button
+              style={styles.chevronLeft}
+              onClick={(e) => { e.stopPropagation(); setLightboxIndex(lightboxIndex - 1); }}
+            >
+              ‹
+            </button>
+          )}
+          <img
+            src={getImageProxyUrl(lightboxFiles[lightboxIndex].url_private)}
+            alt={lightboxFiles[lightboxIndex].name || "Image"}
+            style={styles.lightboxImage}
+            onClick={(e) => e.stopPropagation()}
+          />
+          {lightboxIndex < lightboxFiles.length - 1 && (
+            <button
+              style={styles.chevronRight}
+              onClick={(e) => { e.stopPropagation(); setLightboxIndex(lightboxIndex + 1); }}
+            >
+              ›
+            </button>
+          )}
+          {lightboxFiles.length > 1 && (
+            <span style={styles.imageCounter}>
+              {lightboxIndex + 1}/{lightboxFiles.length}
+            </span>
+          )}
+          <button style={styles.lightboxClose} onClick={closeLightbox}>
+            ✕
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -417,5 +482,68 @@ const styles: { [key: string]: React.CSSProperties } = {
     color: "#aaa",
     fontSize: "13px",
     padding: "16px 0",
+  },
+  lightbox: {
+    position: "fixed",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    background: "rgba(0, 0, 0, 0.95)",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 1000,
+  },
+  lightboxImage: {
+    maxWidth: "90vw",
+    maxHeight: "90vh",
+    objectFit: "contain",
+  },
+  lightboxClose: {
+    position: "absolute",
+    top: "24px",
+    right: "24px",
+    background: "none",
+    border: "none",
+    fontSize: "32px",
+    color: "#fff",
+    cursor: "pointer",
+  },
+  chevronLeft: {
+    position: "absolute",
+    left: "24px",
+    top: "50%",
+    transform: "translateY(-50%)",
+    background: "rgba(255, 255, 255, 0.2)",
+    border: "none",
+    fontSize: "48px",
+    color: "#fff",
+    cursor: "pointer",
+    padding: "8px 16px",
+    borderRadius: "4px",
+    lineHeight: 1,
+  },
+  chevronRight: {
+    position: "absolute",
+    right: "24px",
+    top: "50%",
+    transform: "translateY(-50%)",
+    background: "rgba(255, 255, 255, 0.2)",
+    border: "none",
+    fontSize: "48px",
+    color: "#fff",
+    cursor: "pointer",
+    padding: "8px 16px",
+    borderRadius: "4px",
+    lineHeight: 1,
+  },
+  imageCounter: {
+    position: "absolute",
+    bottom: "24px",
+    right: "24px",
+    color: "#fff",
+    fontSize: "14px",
+    opacity: 0.7,
   },
 };

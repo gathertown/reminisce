@@ -184,10 +184,14 @@ const styles: { [key: string]: React.CSSProperties } = {
     border: "1px solid #e8e8e8",
     borderRadius: "6px",
     overflow: "hidden",
+    padding: "8px",
+    background: "#fff",
   },
   message: {
     background: "#fff",
     padding: "16px",
+    border: "1px solid #e8e8e8",
+    borderRadius: "6px",
     cursor: "pointer",
   },
   clickToOpenLabel: {

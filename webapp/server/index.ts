@@ -232,7 +232,7 @@ async function proxySlackFile(c: any, url: string) {
 app.get("/api/periods/:id/top-messages", (c) => {
   const id = parseInt(c.req.param("id"));
   const limit = parseInt(c.req.query("limit") || "5");
-  const sortBy = c.req.query("sort_by") || "reactions"; // "reactions" or "replies"
+  const sortBy = c.req.query("sort_by") || "reactions"; // "reactions", "replies", or "laughs"
   const db = getDb();
 
   // Get the period's date range
@@ -245,11 +245,32 @@ app.get("/api/periods/:id/top-messages", (c) => {
     return c.json({ error: "Period not found" }, 404);
   }
 
-  const orderBy = sortBy === "replies"
-    ? "m.reply_count DESC, COUNT(r.id) DESC"
-    : "COUNT(r.id) DESC, m.reply_count DESC";
+  let orderBy: string;
+  if (sortBy === "replies") {
+    orderBy = "m.reply_count DESC, COUNT(r.id) DESC";
+  } else if (sortBy === "laughs") {
+    orderBy = "laugh_count DESC, COUNT(r.id) DESC";
+  } else {
+    orderBy = "COUNT(r.id) DESC, m.reply_count DESC";
+  }
 
-  // Get top messages by reaction count or reply count
+  // Build laugh join only when needed
+  const needsLaughJoin = sortBy === "laughs";
+  const laughEmojiPlaceholders = LAUGH_EMOJIS.map(() => '?').join(',');
+  const laughSelect = needsLaughJoin ? ", COALESCE(lc.laugh_count, 0) as laugh_count" : "";
+  const laughJoin = needsLaughJoin ? `
+    LEFT JOIN (
+      SELECT message_id, COUNT(*) as laugh_count
+      FROM reactions
+      WHERE emoji IN (${laughEmojiPlaceholders})
+      GROUP BY message_id
+    ) lc ON lc.message_id = m.id` : "";
+
+  const queryParams = needsLaughJoin
+    ? [...LAUGH_EMOJIS, period.start_date, period.end_date, limit]
+    : [period.start_date, period.end_date, limit];
+
+  // Get top messages by reaction count, reply count, or laugh count
   const messages = db.prepare(`
     SELECT
       m.id,
@@ -262,16 +283,16 @@ app.get("/api/periods/:id/top-messages", (c) => {
       u.real_name,
       u.display_name,
       u.image_url,
-      COUNT(r.id) as reaction_count
+      COUNT(r.id) as reaction_count${laughSelect}
     FROM messages m
     LEFT JOIN users u ON m.user_id = u.id
-    LEFT JOIN reactions r ON r.message_id = m.id
+    LEFT JOIN reactions r ON r.message_id = m.id${laughJoin}
     WHERE m.date >= ? AND m.date <= ?
     GROUP BY m.id
-    HAVING COUNT(r.id) > 0 OR m.reply_count > 0
+    HAVING COUNT(r.id) > 0 OR m.reply_count > 0${needsLaughJoin ? " OR laugh_count > 0" : ""}
     ORDER BY ${orderBy}
     LIMIT ?
-  `).all(period.start_date, period.end_date, limit) as Array<{
+  `).all(...queryParams) as Array<{
     id: number;
     text: string;
     ts: string;

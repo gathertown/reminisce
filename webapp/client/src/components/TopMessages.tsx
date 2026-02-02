@@ -108,6 +108,12 @@ export default function TopMessages({ periodId, fullWidth = false, prefetchedDat
           >
             Replies
           </button>
+          <button
+            style={sortBy === "laughs" ? styles.sortButtonActive : styles.sortButton}
+            onClick={() => setSortBy("laughs")}
+          >
+            Laughs
+          </button>
         </div>
       </div>
       <div style={{

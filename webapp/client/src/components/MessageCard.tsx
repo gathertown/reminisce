@@ -181,12 +181,13 @@ const styles: { [key: string]: React.CSSProperties } = {
   wrapper: {
     marginBottom: "16px",
     breakInside: "avoid" as const,
+    border: "1px solid #e8e8e8",
+    borderRadius: "6px",
+    overflow: "hidden",
   },
   message: {
     background: "#fff",
-    borderRadius: "6px",
     padding: "16px",
-    border: "1px solid #e8e8e8",
     cursor: "pointer",
   },
   clickToOpenLabel: {
@@ -309,6 +310,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     overflowX: "auto",
     scrollbarWidth: "none",
     msOverflowStyle: "none",
+    marginTop: "8px",
   },
   carouselImage: {
     height: "120px",

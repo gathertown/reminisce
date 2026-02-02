@@ -577,29 +577,52 @@ app.get("/api/search", (c) => {
       `).all(...LAUGH_EMOJIS, ...dateParams, limit, offset) as typeof messages;
     }
 
-  // Get reactions and files for each message
-  const result = messages.map((msg) => {
-    const reactions = db.prepare(`
-      SELECT emoji, COUNT(*) as count
+  // Batch fetch reactions and files for all messages (avoid N+1 queries)
+  const messageIds = messages.map(m => m.id);
+
+  const reactionsMap = new Map<number, Array<{ emoji: string; count: number }>>();
+  const filesMap = new Map<number, Array<{ id: string; url_private: string; name: string | null; filetype: string | null }>>();
+
+  if (messageIds.length > 0) {
+    const placeholders = messageIds.map(() => '?').join(',');
+
+    // Batch fetch all reactions
+    const allReactions = db.prepare(`
+      SELECT message_id, emoji, COUNT(*) as count
       FROM reactions
-      WHERE message_id = ?
-      GROUP BY emoji
-      ORDER BY count DESC
-    `).all(msg.id) as Array<{ emoji: string; count: number }>;
+      WHERE message_id IN (${placeholders})
+      GROUP BY message_id, emoji
+      ORDER BY message_id, count DESC
+    `).all(...messageIds) as Array<{ message_id: number; emoji: string; count: number }>;
 
-    const files = db.prepare(`
-      SELECT id, url_private, name, filetype
+    for (const r of allReactions) {
+      if (!reactionsMap.has(r.message_id)) {
+        reactionsMap.set(r.message_id, []);
+      }
+      reactionsMap.get(r.message_id)!.push({ emoji: r.emoji, count: r.count });
+    }
+
+    // Batch fetch all files
+    const allFiles = db.prepare(`
+      SELECT message_id, id, url_private, name, filetype
       FROM files
-      WHERE message_id = ?
+      WHERE message_id IN (${placeholders})
       AND filetype IN ('png', 'jpg', 'jpeg', 'gif', 'webp')
-    `).all(msg.id) as Array<{ id: string; url_private: string; name: string | null; filetype: string | null }>;
+    `).all(...messageIds) as Array<{ message_id: number; id: string; url_private: string; name: string | null; filetype: string | null }>;
 
-    return {
-      ...msg,
-      reactions,
-      files,
-    };
-  });
+    for (const f of allFiles) {
+      if (!filesMap.has(f.message_id)) {
+        filesMap.set(f.message_id, []);
+      }
+      filesMap.get(f.message_id)!.push({ id: f.id, url_private: f.url_private, name: f.name, filetype: f.filetype });
+    }
+  }
+
+  const result = messages.map((msg) => ({
+    ...msg,
+    reactions: reactionsMap.get(msg.id) || [],
+    files: filesMap.get(msg.id) || [],
+  }));
 
   // Get all users for mention resolution
   const users = db.prepare(`

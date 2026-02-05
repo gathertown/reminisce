@@ -429,7 +429,7 @@ export default function App() {
       setSelectedPeriod(fullData);
     } catch (e) {
       if (loadIdRef.current !== thisLoadId) return; // Cancelled
-      setError("Failed to load period details");
+      console.error("Failed to load period details", e);
     } finally {
       if (loadIdRef.current === thisLoadId) {
         setPendingPeriodId(null);
@@ -650,7 +650,7 @@ export default function App() {
       setSelectedPeriod(fullData);
     } catch (e) {
       if (loadIdRef.current !== thisLoadId) return; // Cancelled
-      setError("Failed to load period details");
+      console.error("Failed to load period details", e);
     } finally {
       if (loadIdRef.current === thisLoadId) {
         setPendingPeriodId(null);

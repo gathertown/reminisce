@@ -157,3 +157,106 @@ export async function searchMessages(query: string, options: SearchOptions = {})
   if (!response.ok) throw new Error("Failed to search messages");
   return response.json();
 }
+
+// ============================================
+// Auth API
+// ============================================
+
+export interface AuthUser {
+  id: number;
+  email: string;
+  role: "viewer" | "admin";
+}
+
+export interface AuthUserFull extends AuthUser {
+  created_at: string;
+  updated_at: string;
+}
+
+export async function fetchCurrentUser(): Promise<AuthUser | null> {
+  const response = await fetch(`${API_BASE}/auth/me`);
+  if (!response.ok) return null;
+  const data = await response.json();
+  return data.user;
+}
+
+export async function requestMagicLink(email: string): Promise<{ success: boolean; error?: string }> {
+  const response = await fetch(`${API_BASE}/auth/request-link`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
+  });
+
+  if (!response.ok) {
+    const data = await response.json();
+    return { success: false, error: data.error || "Failed to send magic link" };
+  }
+
+  return { success: true };
+}
+
+export async function logout(): Promise<void> {
+  await fetch(`${API_BASE}/auth/logout`, { method: "POST" });
+}
+
+// ============================================
+// Admin API
+// ============================================
+
+export async function fetchUsers(): Promise<AuthUserFull[]> {
+  const response = await fetch(`${API_BASE}/admin/users`);
+  if (!response.ok) throw new Error("Failed to fetch users");
+  return response.json();
+}
+
+export async function inviteUser(email: string, role: "viewer" | "admin" = "viewer"): Promise<AuthUserFull> {
+  const response = await fetch(`${API_BASE}/admin/users`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, role }),
+  });
+
+  if (!response.ok) {
+    const data = await response.json();
+    throw new Error(data.error || "Failed to invite user");
+  }
+
+  return response.json();
+}
+
+export async function updateUserRole(userId: number, role: "viewer" | "admin"): Promise<AuthUserFull> {
+  const response = await fetch(`${API_BASE}/admin/users/${userId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ role }),
+  });
+
+  if (!response.ok) {
+    const data = await response.json();
+    throw new Error(data.error || "Failed to update user");
+  }
+
+  return response.json();
+}
+
+export async function deleteUser(userId: number): Promise<void> {
+  const response = await fetch(`${API_BASE}/admin/users/${userId}`, {
+    method: "DELETE",
+  });
+
+  if (!response.ok) {
+    const data = await response.json();
+    throw new Error(data.error || "Failed to delete user");
+  }
+}
+
+export async function resendInvite(userId: number): Promise<void> {
+  const response = await fetch(`${API_BASE}/admin/users/${userId}/resend-invite`, {
+    method: "POST",
+  });
+
+  if (!response.ok) {
+    const data = await response.json();
+    throw new Error(data.error || "Failed to resend invite");
+  }
+}

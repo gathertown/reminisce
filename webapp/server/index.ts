@@ -3,8 +3,30 @@ import { cors } from "hono/cors";
 import { serveStatic } from "hono/bun";
 import { Database } from "bun:sqlite";
 import path from "path";
+import {
+  initAuthTables,
+  getAuthDb,
+  requireAuth,
+  requireAdmin,
+  generateToken,
+  signJwt,
+  verifyJwt,
+  setAuthCookie,
+  clearAuthCookie,
+  type AuthUser,
+  type MagicLink,
+  type JwtPayload,
+} from "./auth";
+import { sendMagicLink, sendInviteEmail } from "./email";
 
-const app = new Hono();
+// Initialize auth tables on startup
+initAuthTables();
+
+const app = new Hono<{
+  Variables: {
+    user: JwtPayload;
+  };
+}>();
 
 // Enable CORS for development
 app.use("/*", cors());
@@ -17,6 +39,298 @@ const DB_PATH = path.join(import.meta.dir, "../../data/reminisce.db");
 function getDb() {
   return new Database(DB_PATH, { readonly: true });
 }
+
+// ============================================
+// Auth endpoints (public)
+// ============================================
+
+// Request magic link
+app.post("/api/auth/request-link", async (c) => {
+  const body = await c.req.json<{ email?: string }>();
+  const email = body.email?.toLowerCase().trim();
+
+  if (!email || !email.includes("@")) {
+    return c.json({ error: "Invalid email" }, 400);
+  }
+
+  const db = getAuthDb();
+
+  // Check if user exists
+  const user = db.prepare("SELECT * FROM auth_users WHERE email = ?").get(email) as AuthUser | null;
+  if (!user) {
+    db.close();
+    // Don't reveal if user exists or not
+    return c.json({ success: true });
+  }
+
+  // Generate token and store magic link
+  const token = generateToken();
+  const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString(); // 15 minutes
+
+  db.prepare(`
+    INSERT INTO magic_links (email, token, expires_at)
+    VALUES (?, ?, ?)
+  `).run(email, token, expiresAt);
+
+  db.close();
+
+  // Send email
+  try {
+    await sendMagicLink(email, token);
+  } catch (err) {
+    console.error("Failed to send magic link email:", err);
+    return c.json({ error: "Failed to send email" }, 500);
+  }
+
+  return c.json({ success: true });
+});
+
+// Verify magic link token
+app.get("/api/auth/verify", async (c) => {
+  const token = c.req.query("token");
+  const redirect = c.req.query("redirect") || "/";
+
+  if (!token) {
+    return c.redirect("/login?error=invalid_token");
+  }
+
+  const db = getAuthDb();
+
+  // Find the magic link
+  const magicLink = db.prepare(`
+    SELECT * FROM magic_links WHERE token = ?
+  `).get(token) as MagicLink | null;
+
+  if (!magicLink) {
+    db.close();
+    return c.redirect("/login?error=invalid_token");
+  }
+
+  // Check if already used
+  if (magicLink.used_at) {
+    db.close();
+    return c.redirect("/login?error=token_used");
+  }
+
+  // Check if expired
+  if (new Date(magicLink.expires_at) < new Date()) {
+    db.close();
+    return c.redirect("/login?error=token_expired");
+  }
+
+  // Mark as used
+  db.prepare("UPDATE magic_links SET used_at = datetime('now') WHERE id = ?").run(magicLink.id);
+
+  // Get user
+  const user = db.prepare("SELECT * FROM auth_users WHERE email = ?").get(magicLink.email) as AuthUser | null;
+  db.close();
+
+  if (!user) {
+    return c.redirect("/login?error=user_not_found");
+  }
+
+  // Generate JWT
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    console.error("JWT_SECRET not configured");
+    return c.redirect("/login?error=server_error");
+  }
+
+  const jwt = await signJwt(
+    { userId: user.id, email: user.email, role: user.role as "viewer" | "admin" },
+    secret
+  );
+
+  setAuthCookie(c, jwt);
+
+  return c.redirect(redirect);
+});
+
+// Logout
+app.post("/api/auth/logout", (c) => {
+  clearAuthCookie(c);
+  return c.json({ success: true });
+});
+
+// Get current user
+app.get("/api/auth/me", async (c) => {
+  const { getCookie } = await import("hono/cookie");
+  const token = getCookie(c, "auth_token");
+  if (!token) {
+    return c.json({ user: null });
+  }
+
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    return c.json({ user: null });
+  }
+
+  const payload = await verifyJwt(token, secret);
+  if (!payload) {
+    return c.json({ user: null });
+  }
+
+  return c.json({
+    user: {
+      id: payload.userId,
+      email: payload.email,
+      role: payload.role,
+    },
+  });
+});
+
+// ============================================
+// Admin endpoints (require admin role)
+// ============================================
+
+// List all users
+app.get("/api/admin/users", requireAuth(), requireAdmin(), (c) => {
+  const db = getAuthDb();
+  const users = db.prepare("SELECT id, email, role, created_at, updated_at FROM auth_users ORDER BY created_at DESC").all() as AuthUser[];
+  db.close();
+  return c.json(users);
+});
+
+// Invite new user
+app.post("/api/admin/users", requireAuth(), requireAdmin(), async (c) => {
+  const currentUser = c.get("user");
+  const body = await c.req.json<{ email?: string; role?: string }>();
+  const email = body.email?.toLowerCase().trim();
+  const role = body.role === "admin" ? "admin" : "viewer";
+
+  if (!email || !email.includes("@")) {
+    return c.json({ error: "Invalid email" }, 400);
+  }
+
+  const db = getAuthDb();
+
+  // Check if user already exists
+  const existing = db.prepare("SELECT id FROM auth_users WHERE email = ?").get(email);
+  if (existing) {
+    db.close();
+    return c.json({ error: "User already exists" }, 400);
+  }
+
+  // Create user
+  const result = db.prepare(`
+    INSERT INTO auth_users (email, role) VALUES (?, ?) RETURNING *
+  `).get(email, role) as AuthUser;
+
+  // Generate magic link for invite
+  const token = generateToken();
+  const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+
+  db.prepare(`
+    INSERT INTO magic_links (email, token, expires_at)
+    VALUES (?, ?, ?)
+  `).run(email, token, expiresAt);
+
+  db.close();
+
+  // Send invite email
+  try {
+    await sendInviteEmail(email, token, currentUser.email);
+  } catch (err) {
+    console.error("Failed to send invite email:", err);
+    return c.json({ error: "User created but failed to send invite email" }, 500);
+  }
+
+  return c.json(result, 201);
+});
+
+// Update user role
+app.patch("/api/admin/users/:id", requireAuth(), requireAdmin(), async (c) => {
+  const currentUser = c.get("user");
+  const userId = parseInt(c.req.param("id"));
+  const body = await c.req.json<{ role?: string }>();
+  const role = body.role;
+
+  if (role !== "viewer" && role !== "admin") {
+    return c.json({ error: "Invalid role" }, 400);
+  }
+
+  // Cannot demote yourself
+  if (userId === currentUser.userId && role !== "admin") {
+    return c.json({ error: "Cannot demote yourself" }, 400);
+  }
+
+  const db = getAuthDb();
+
+  const user = db.prepare("SELECT * FROM auth_users WHERE id = ?").get(userId) as AuthUser | null;
+  if (!user) {
+    db.close();
+    return c.json({ error: "User not found" }, 404);
+  }
+
+  db.prepare("UPDATE auth_users SET role = ?, updated_at = datetime('now') WHERE id = ?").run(role, userId);
+  const updated = db.prepare("SELECT id, email, role, created_at, updated_at FROM auth_users WHERE id = ?").get(userId) as AuthUser;
+  db.close();
+
+  return c.json(updated);
+});
+
+// Delete user
+app.delete("/api/admin/users/:id", requireAuth(), requireAdmin(), (c) => {
+  const currentUser = c.get("user");
+  const userId = parseInt(c.req.param("id"));
+
+  // Cannot delete yourself
+  if (userId === currentUser.userId) {
+    return c.json({ error: "Cannot delete yourself" }, 400);
+  }
+
+  const db = getAuthDb();
+
+  const user = db.prepare("SELECT * FROM auth_users WHERE id = ?").get(userId) as AuthUser | null;
+  if (!user) {
+    db.close();
+    return c.json({ error: "User not found" }, 404);
+  }
+
+  db.prepare("DELETE FROM auth_users WHERE id = ?").run(userId);
+  db.close();
+
+  return c.json({ success: true });
+});
+
+// Resend invite to user
+app.post("/api/admin/users/:id/resend-invite", requireAuth(), requireAdmin(), async (c) => {
+  const currentUser = c.get("user");
+  const userId = parseInt(c.req.param("id"));
+
+  const db = getAuthDb();
+
+  const user = db.prepare("SELECT * FROM auth_users WHERE id = ?").get(userId) as AuthUser | null;
+  if (!user) {
+    db.close();
+    return c.json({ error: "User not found" }, 404);
+  }
+
+  // Generate new magic link
+  const token = generateToken();
+  const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+
+  db.prepare(`
+    INSERT INTO magic_links (email, token, expires_at)
+    VALUES (?, ?, ?)
+  `).run(user.email, token, expiresAt);
+
+  db.close();
+
+  // Send invite email
+  try {
+    await sendInviteEmail(user.email, token, currentUser.email);
+  } catch (err) {
+    console.error("Failed to send invite email:", err);
+    return c.json({ error: "Failed to send invite email" }, 500);
+  }
+
+  return c.json({ success: true });
+});
+
+// ============================================
+// Protected API endpoints (require authentication)
+// ============================================
 
 interface Period {
   id: number;
@@ -39,7 +353,7 @@ interface ImageRecord {
 }
 
 // Get all periods of a type
-app.get("/api/periods", (c) => {
+app.get("/api/periods", requireAuth(), (c) => {
   const type = c.req.query("type") || "week";
   const db = getDb();
 
@@ -60,7 +374,7 @@ app.get("/api/periods", (c) => {
 });
 
 // Get single period with full summary and images
-app.get("/api/periods/:id", (c) => {
+app.get("/api/periods/:id", requireAuth(), (c) => {
   const id = parseInt(c.req.param("id"));
   const db = getDb();
 
@@ -164,7 +478,7 @@ app.get("/api/periods/:id", (c) => {
 });
 
 // Proxy Slack files with authentication (by URL)
-app.get("/api/files", async (c) => {
+app.get("/api/files", requireAuth(), async (c) => {
   const url = c.req.query("url");
 
   if (!url) {
@@ -175,7 +489,7 @@ app.get("/api/files", async (c) => {
 });
 
 // Proxy Slack files by file ID (looks up URL from database)
-app.get("/api/slack-image/:fileId", async (c) => {
+app.get("/api/slack-image/:fileId", requireAuth(), async (c) => {
   const fileId = c.req.param("fileId");
   const db = getDb();
 
@@ -229,7 +543,7 @@ async function proxySlackFile(c: any, url: string) {
 }
 
 // Get top reacted messages for a period
-app.get("/api/periods/:id/top-messages", (c) => {
+app.get("/api/periods/:id/top-messages", requireAuth(), (c) => {
   const id = parseInt(c.req.param("id"));
   const limit = parseInt(c.req.query("limit") || "5");
   const sortBy = c.req.query("sort_by") || "reactions"; // "reactions", "replies", or "laughs"
@@ -345,7 +659,7 @@ app.get("/api/periods/:id/top-messages", (c) => {
 });
 
 // Get all custom emoji
-app.get("/api/emoji", (c) => {
+app.get("/api/emoji", requireAuth(), (c) => {
   const db = getDb();
   const emoji = db.prepare("SELECT name, url FROM emoji WHERE url != ''").all() as Array<{
     name: string;
@@ -362,7 +676,7 @@ app.get("/api/emoji", (c) => {
 });
 
 // Get most used emoji per user, sorted by last message date
-app.get("/api/users/emoji-stats", (c) => {
+app.get("/api/users/emoji-stats", requireAuth(), (c) => {
   const customOnly = c.req.query("custom_only") === "true";
   const db = getDb();
 
@@ -440,7 +754,7 @@ const LAUGH_EMOJIS = [
 ];
 
 // Search messages with full-text search
-app.get("/api/search", (c) => {
+app.get("/api/search", requireAuth(), (c) => {
   const query = c.req.query("q") || "";
   const limit = parseInt(c.req.query("limit") || "50");
   const offset = parseInt(c.req.query("offset") || "0");

@@ -5,7 +5,6 @@ import {
   inviteUser,
   updateUserRole,
   deleteUser,
-  resendInvite,
   getAllowedDomains,
   setAllowedDomains,
   type AuthUserFull,
@@ -27,7 +26,6 @@ export default function AdminPage() {
   // Action states
   const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
-  const [resendingId, setResendingId] = useState<number | null>(null);
 
   // Allowed domains state
   const [allowedDomains, setAllowedDomainsState] = useState<string[]>([]);
@@ -136,18 +134,6 @@ export default function AdminPage() {
       alert(err instanceof Error ? err.message : "Failed to delete user");
     } finally {
       setDeletingId(null);
-    }
-  }
-
-  async function handleResendInvite(userId: number) {
-    setResendingId(userId);
-    try {
-      await resendInvite(userId);
-      alert("Invite sent!");
-    } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to resend invite");
-    } finally {
-      setResendingId(null);
     }
   }
 
@@ -264,7 +250,6 @@ export default function AdminPage() {
                 const isCurrentUser = user.id === currentUser?.id;
                 const isUpdating = updatingId === user.id;
                 const isDeleting = deletingId === user.id;
-                const isResending = resendingId === user.id;
 
                 return (
                   <tr
@@ -290,26 +275,18 @@ export default function AdminPage() {
                       {new Date(user.created_at).toLocaleDateString()}
                     </td>
                     <td style={styles.td}>
-                      <div style={styles.actions}>
-                        <button
-                          onClick={() => handleResendInvite(user.id)}
-                          style={styles.actionButton}
-                          disabled={isResending}
-                        >
-                          {isResending ? "..." : "Resend invite"}
-                        </button>
+                      {!isCurrentUser && (
                         <button
                           onClick={() => handleDelete(user.id)}
                           style={{
                             ...styles.actionButton,
                             ...styles.deleteButton,
-                            visibility: isCurrentUser ? "hidden" : "visible",
                           }}
-                          disabled={isCurrentUser || isDeleting}
+                          disabled={isDeleting}
                         >
                           {isDeleting ? "..." : "Remove"}
                         </button>
-                      </div>
+                      )}
                     </td>
                   </tr>
                 );

@@ -46,15 +46,17 @@ export function initAuthTables() {
   db.exec("CREATE INDEX IF NOT EXISTS idx_magic_links_token ON magic_links(token)");
   db.exec("CREATE INDEX IF NOT EXISTS idx_magic_links_email ON magic_links(email)");
 
-  // Seed first admin if not exists
-  const firstAdmin = process.env.FIRST_ADMIN_EMAIL || "mkumailjaffer@gmail.com";
-  db.prepare(`
-    INSERT OR IGNORE INTO auth_users (email, role) VALUES (?, 'admin')
-  `).run(firstAdmin);
+  // Seed first admin if env var provided
+  const firstAdmin = process.env.FIRST_ADMIN_EMAIL;
+  if (firstAdmin) {
+    db.prepare(`
+      INSERT OR IGNORE INTO auth_users (email, role) VALUES (?, 'admin')
+    `).run(firstAdmin);
+  }
 
-  // Seed default allowed domains
+  // Initialize allowed domains setting if not exists (empty by default)
   db.prepare(`
-    INSERT OR IGNORE INTO auth_settings (key, value) VALUES ('allowed_domains', '["gather.town"]')
+    INSERT OR IGNORE INTO auth_settings (key, value) VALUES ('allowed_domains', '[]')
   `).run();
 
   db.close();

@@ -14,7 +14,7 @@ function getResend(): Resend {
 }
 
 function getFromEmail(): string {
-  return process.env.FROM_EMAIL || "Reminisce <onboarding@resend.dev>";
+  return process.env.FROM_EMAIL || "Reminisce <noreply@reminisce.gatheryearbook.com>";
 }
 
 function getAppUrl(): string {
@@ -23,9 +23,11 @@ function getAppUrl(): string {
 
 export async function sendMagicLink(email: string, token: string): Promise<void> {
   const link = `${getAppUrl()}/api/auth/verify?token=${token}`;
+  const from = getFromEmail();
+  console.log(`Sending magic link email to ${email} from ${from}`);
 
-  await getResend().emails.send({
-    from: getFromEmail(),
+  const result = await getResend().emails.send({
+    from,
     to: email,
     subject: "Sign in to Reminisce",
     html: `
@@ -43,6 +45,7 @@ export async function sendMagicLink(email: string, token: string): Promise<void>
       </div>
     `,
   });
+  console.log("Resend response:", result);
 }
 
 export async function sendInviteEmail(

@@ -38,6 +38,21 @@ spec:
                 secretKeyRef:
                   name: reminisce-secrets
                   key: SLACK_TOKEN
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: reminisce-secrets
+                  key: JWT_SECRET
+            - name: RESEND_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: reminisce-secrets
+                  key: RESEND_API_KEY
+            - name: APP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: reminisce-secrets
+                  key: APP_URL
           volumeMounts:
             - name: data
               mountPath: /app/data

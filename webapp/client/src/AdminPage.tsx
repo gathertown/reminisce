@@ -6,6 +6,8 @@ import {
   updateUserRole,
   deleteUser,
   resendInvite,
+  getAllowedDomains,
+  setAllowedDomains,
   type AuthUserFull,
 } from "./api";
 
@@ -27,8 +29,14 @@ export default function AdminPage() {
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [resendingId, setResendingId] = useState<number | null>(null);
 
+  // Allowed domains state
+  const [allowedDomains, setAllowedDomainsState] = useState<string[]>([]);
+  const [newDomain, setNewDomain] = useState("");
+  const [savingDomains, setSavingDomains] = useState(false);
+
   useEffect(() => {
     loadUsers();
+    loadAllowedDomains();
   }, []);
 
   async function loadUsers() {
@@ -39,6 +47,44 @@ export default function AdminPage() {
       setError("Failed to load users");
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function loadAllowedDomains() {
+    try {
+      const domains = await getAllowedDomains();
+      setAllowedDomainsState(domains);
+    } catch (err) {
+      console.error("Failed to load allowed domains:", err);
+    }
+  }
+
+  async function handleAddDomain(e: React.FormEvent) {
+    e.preventDefault();
+    const domain = newDomain.toLowerCase().trim();
+    if (!domain || allowedDomains.includes(domain)) return;
+
+    setSavingDomains(true);
+    try {
+      const updated = await setAllowedDomains([...allowedDomains, domain]);
+      setAllowedDomainsState(updated);
+      setNewDomain("");
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Failed to add domain");
+    } finally {
+      setSavingDomains(false);
+    }
+  }
+
+  async function handleRemoveDomain(domain: string) {
+    setSavingDomains(true);
+    try {
+      const updated = await setAllowedDomains(allowedDomains.filter(d => d !== domain));
+      setAllowedDomainsState(updated);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Failed to remove domain");
+    } finally {
+      setSavingDomains(false);
     }
   }
 
@@ -127,6 +173,45 @@ export default function AdminPage() {
       </header>
 
       <main style={styles.main}>
+        {/* Allowed domains */}
+        <div style={styles.inviteSection}>
+          <h2 style={styles.sectionTitle}>Allowed domains</h2>
+          <p style={styles.helpText}>
+            Anyone with an email from these domains can sign in and get viewer access automatically.
+          </p>
+          <div style={styles.domainList}>
+            {allowedDomains.map((domain) => (
+              <div key={domain} style={styles.domainTag}>
+                <span>@{domain}</span>
+                <button
+                  onClick={() => handleRemoveDomain(domain)}
+                  style={styles.domainRemove}
+                  disabled={savingDomains}
+                >
+                  &times;
+                </button>
+              </div>
+            ))}
+          </div>
+          <form onSubmit={handleAddDomain} style={styles.domainForm}>
+            <input
+              type="text"
+              value={newDomain}
+              onChange={(e) => setNewDomain(e.target.value)}
+              placeholder="example.com"
+              style={styles.input}
+              disabled={savingDomains}
+            />
+            <button
+              type="submit"
+              style={{ ...styles.button, ...styles.secondaryButton, opacity: savingDomains ? 0.7 : 1 }}
+              disabled={savingDomains || !newDomain.trim()}
+            >
+              Add domain
+            </button>
+          </form>
+        </div>
+
         {/* Invite form */}
         <div style={styles.inviteSection}>
           <h2 style={styles.sectionTitle}>Invite new user</h2>
@@ -430,5 +515,44 @@ const styles: { [key: string]: React.CSSProperties } = {
   deleteButton: {
     color: "#b91c1c",
     borderColor: "#fecaca",
+  },
+  helpText: {
+    fontSize: "14px",
+    color: "#666",
+    margin: "0 0 16px 0",
+  },
+  domainList: {
+    display: "flex",
+    flexWrap: "wrap" as const,
+    gap: "8px",
+    marginBottom: "16px",
+  },
+  domainTag: {
+    display: "flex",
+    alignItems: "center",
+    gap: "6px",
+    padding: "6px 10px",
+    background: "#f3f4f6",
+    borderRadius: "6px",
+    fontSize: "14px",
+    fontFamily: '"Inter", sans-serif',
+  },
+  domainRemove: {
+    background: "none",
+    border: "none",
+    fontSize: "18px",
+    color: "#666",
+    cursor: "pointer",
+    padding: "0 2px",
+    lineHeight: 1,
+  },
+  domainForm: {
+    display: "flex",
+    gap: "12px",
+  },
+  secondaryButton: {
+    background: "white",
+    color: "#272DCE",
+    border: "1px solid #272DCE",
   },
 };

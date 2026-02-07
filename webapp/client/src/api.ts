@@ -260,3 +260,26 @@ export async function resendInvite(userId: number): Promise<void> {
     throw new Error(data.error || "Failed to resend invite");
   }
 }
+
+export async function getAllowedDomains(): Promise<string[]> {
+  const response = await fetch(`${API_BASE}/admin/allowed-domains`);
+  if (!response.ok) throw new Error("Failed to fetch allowed domains");
+  const data = await response.json();
+  return data.domains;
+}
+
+export async function setAllowedDomains(domains: string[]): Promise<string[]> {
+  const response = await fetch(`${API_BASE}/admin/allowed-domains`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ domains }),
+  });
+
+  if (!response.ok) {
+    const data = await response.json();
+    throw new Error(data.error || "Failed to update allowed domains");
+  }
+
+  const data = await response.json();
+  return data.domains;
+}

@@ -13,6 +13,9 @@ import {
   verifyJwt,
   setAuthCookie,
   clearAuthCookie,
+  getAllowedDomains,
+  setAllowedDomains,
+  isEmailDomainAllowed,
   type AuthUser,
   type MagicLink,
   type JwtPayload,
@@ -56,11 +59,21 @@ app.post("/api/auth/request-link", async (c) => {
   const db = getAuthDb();
 
   // Check if user exists
-  const user = db.prepare("SELECT * FROM auth_users WHERE email = ?").get(email) as AuthUser | null;
+  let user = db.prepare("SELECT * FROM auth_users WHERE email = ?").get(email) as AuthUser | null;
+
+  // If user doesn't exist, check if their domain is allowed
   if (!user) {
-    db.close();
-    // Don't reveal if user exists or not
-    return c.json({ success: true });
+    const allowedDomains = getAllowedDomains(db);
+    if (isEmailDomainAllowed(email, allowedDomains)) {
+      // Auto-create user with viewer role
+      user = db.prepare(`
+        INSERT INTO auth_users (email, role) VALUES (?, 'viewer') RETURNING *
+      `).get(email) as AuthUser;
+    } else {
+      db.close();
+      // Don't reveal if user exists or not
+      return c.json({ success: true });
+    }
   }
 
   // Generate token and store magic link
@@ -291,6 +304,35 @@ app.delete("/api/admin/users/:id", requireAuth(), requireAdmin(), (c) => {
   db.close();
 
   return c.json({ success: true });
+});
+
+// Get allowed domains
+app.get("/api/admin/allowed-domains", requireAuth(), requireAdmin(), (c) => {
+  const db = getAuthDb();
+  const domains = getAllowedDomains(db);
+  db.close();
+  return c.json({ domains });
+});
+
+// Set allowed domains
+app.put("/api/admin/allowed-domains", requireAuth(), requireAdmin(), async (c) => {
+  const body = await c.req.json<{ domains?: string[] }>();
+  const domains = body.domains;
+
+  if (!Array.isArray(domains)) {
+    return c.json({ error: "domains must be an array" }, 400);
+  }
+
+  // Validate domains (basic check)
+  const cleanDomains = domains
+    .map(d => d.toLowerCase().trim())
+    .filter(d => d.length > 0 && d.includes("."));
+
+  const db = getAuthDb();
+  setAllowedDomains(db, cleanDomains);
+  db.close();
+
+  return c.json({ domains: cleanDomains });
 });
 
 // Resend invite to user

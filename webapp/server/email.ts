@@ -21,6 +21,20 @@ function getAppUrl(): string {
   return process.env.APP_URL || "http://localhost:3001";
 }
 
+function bulletproofButton(href: string, text: string): string {
+  return `
+    <table border="0" cellpadding="0" cellspacing="0" style="margin: 24px 0;">
+      <tr>
+        <td style="background-color: #272DCE; border-radius: 6px; padding: 12px 24px;">
+          <a href="${href}" style="color: #ffffff; text-decoration: none; font-size: 16px; font-weight: 500; display: inline-block;">
+            ${text}
+          </a>
+        </td>
+      </tr>
+    </table>
+  `;
+}
+
 export async function sendMagicLink(email: string, token: string): Promise<void> {
   const link = `${getAppUrl()}/api/auth/verify?token=${token}`;
   const from = getFromEmail();
@@ -36,9 +50,7 @@ export async function sendMagicLink(email: string, token: string): Promise<void>
         <p style="font-size: 16px; color: #444; line-height: 1.5; margin-bottom: 24px;">
           Click the button below to sign in to your account. This link will expire in 15 minutes.
         </p>
-        <a href="${link}" style="display: inline-block; background: #272DCE; color: white; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-size: 16px; font-weight: 500;">
-          Sign in to Reminisce
-        </a>
+        ${bulletproofButton(link, "Sign in to Reminisce")}
         <p style="font-size: 14px; color: #888; margin-top: 32px;">
           If you didn't request this email, you can safely ignore it.
         </p>
@@ -64,9 +76,7 @@ export async function sendInviteEmail(
         <p style="font-size: 16px; color: #444; line-height: 1.5; margin-bottom: 24px;">
           ${invitedBy} has invited you to Reminisce.
         </p>
-        <a href="${appUrl}" style="display: inline-block; background: #272DCE; color: white; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-size: 16px; font-weight: 500;">
-          Go to Reminisce
-        </a>
+        ${bulletproofButton(appUrl, "Go to Reminisce")}
         <p style="font-size: 14px; color: #888; margin-top: 32px;">
           You can sign in anytime using your email address.
         </p>

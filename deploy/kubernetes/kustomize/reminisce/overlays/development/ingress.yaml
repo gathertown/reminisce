@@ -3,13 +3,13 @@ kind: Ingress
 metadata:
   name: reminisce
   annotations:
-    external-dns.alpha.kubernetes.io/hostname: "reminisce.us-east-1-a.dev.aws.gather.town"
-    external-dns.alpha.kubernetes.io/cloudflare-proxied: "false"
+    external-dns.alpha.kubernetes.io/hostname: "reminisce.dev.gather.town"
+    external-dns.alpha.kubernetes.io/cloudflare-proxied: "true"
     nginx.ingress.kubernetes.io/ssl-redirect: "true"
 spec:
-  ingressClassName: nginx-internal
+  ingressClassName: nginx
   rules:
-    - host: "reminisce.us-east-1-a.dev.aws.gather.town"
+    - host: "reminisce.dev.gather.town"
       http:
         paths:
           - backend:
@@ -21,4 +21,4 @@ spec:
             pathType: Prefix
   tls:
     - hosts:
-        - "reminisce.us-east-1-a.dev.aws.gather.town"
+        - "reminisce.dev.gather.town"

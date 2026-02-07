@@ -35,6 +35,13 @@ export function initAuthTables() {
     )
   `);
 
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS auth_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    )
+  `);
+
   db.exec("CREATE INDEX IF NOT EXISTS idx_auth_users_email ON auth_users(email)");
   db.exec("CREATE INDEX IF NOT EXISTS idx_magic_links_token ON magic_links(token)");
   db.exec("CREATE INDEX IF NOT EXISTS idx_magic_links_email ON magic_links(email)");
@@ -44,6 +51,11 @@ export function initAuthTables() {
   db.prepare(`
     INSERT OR IGNORE INTO auth_users (email, role) VALUES (?, 'admin')
   `).run(firstAdmin);
+
+  // Seed default allowed domains
+  db.prepare(`
+    INSERT OR IGNORE INTO auth_settings (key, value) VALUES ('allowed_domains', '["gather.town"]')
+  `).run();
 
   db.close();
   console.log("Auth tables initialized");
@@ -226,4 +238,25 @@ export interface MagicLink {
   expires_at: string;
   used_at: string | null;
   created_at: string;
+}
+
+// Settings helpers
+export function getAllowedDomains(db: ReturnType<typeof getAuthDb>): string[] {
+  const row = db.prepare("SELECT value FROM auth_settings WHERE key = 'allowed_domains'").get() as { value: string } | null;
+  if (!row) return [];
+  try {
+    return JSON.parse(row.value);
+  } catch {
+    return [];
+  }
+}
+
+export function setAllowedDomains(db: ReturnType<typeof getAuthDb>, domains: string[]): void {
+  db.prepare("INSERT OR REPLACE INTO auth_settings (key, value) VALUES ('allowed_domains', ?)").run(JSON.stringify(domains));
+}
+
+export function isEmailDomainAllowed(email: string, allowedDomains: string[]): boolean {
+  const domain = email.split("@")[1]?.toLowerCase();
+  if (!domain) return false;
+  return allowedDomains.some(d => d.toLowerCase() === domain);
 }

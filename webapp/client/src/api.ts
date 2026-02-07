@@ -250,17 +250,6 @@ export async function deleteUser(userId: number): Promise<void> {
   }
 }
 
-export async function resendInvite(userId: number): Promise<void> {
-  const response = await fetch(`${API_BASE}/admin/users/${userId}/resend-invite`, {
-    method: "POST",
-  });
-
-  if (!response.ok) {
-    const data = await response.json();
-    throw new Error(data.error || "Failed to resend invite");
-  }
-}
-
 export async function getAllowedDomains(): Promise<string[]> {
   const response = await fetch(`${API_BASE}/admin/allowed-domains`);
   if (!response.ok) throw new Error("Failed to fetch allowed domains");

@@ -326,32 +326,6 @@ app.put("/api/admin/allowed-domains", requireAuth(), requireAdmin(), async (c) =
   return c.json({ domains: cleanDomains });
 });
 
-// Resend invite to user
-app.post("/api/admin/users/:id/resend-invite", requireAuth(), requireAdmin(), async (c) => {
-  const currentUser = c.get("user");
-  const userId = parseInt(c.req.param("id"));
-
-  const db = getAuthDb();
-
-  const user = db.prepare("SELECT * FROM auth_users WHERE id = ?").get(userId) as AuthUser | null;
-  if (!user) {
-    db.close();
-    return c.json({ error: "User not found" }, 404);
-  }
-
-  db.close();
-
-  // Send invite email
-  try {
-    await sendInviteEmail(user.email, currentUser.email);
-  } catch (err) {
-    console.error("Failed to send invite email:", err);
-    return c.json({ error: "Failed to send invite email" }, 500);
-  }
-
-  return c.json({ success: true });
-});
-
 // ============================================
 // Protected API endpoints (require authentication)
 // ============================================

@@ -53,6 +53,11 @@ spec:
                 secretKeyRef:
                   name: reminisce-secrets
                   key: APP_URL
+            - name: FIRST_ADMIN_EMAIL
+              valueFrom:
+                secretKeyRef:
+                  name: reminisce-secrets
+                  key: FIRST_ADMIN_EMAIL
           volumeMounts:
             - name: data
               mountPath: /app/data

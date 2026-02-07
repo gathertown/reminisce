@@ -4,6 +4,7 @@ import type { Period, PeriodWithImages, ImageRecord, TopMessagesResponse } from 
 import ImageGalleryModal from "./components/ImageGalleryModal";
 import TopMessages from "./components/TopMessages";
 import CitedMarkdown from "./components/CitedMarkdown";
+import { useAuth } from "./auth";
 import "./markdown.css";
 
 type PeriodType = "week" | "month" | "quarter";
@@ -279,6 +280,7 @@ function Layout3({ period, overview, images, onImageClick, periodId, prefetchedT
 }
 
 export default function App() {
+  const { user, logout } = useAuth();
   const urlParams = getUrlParams();
   const [periodType, setPeriodType] = useState<PeriodType>(urlParams.type);
   const [periods, setPeriods] = useState<Period[]>([]);
@@ -682,6 +684,25 @@ export default function App() {
               </svg>
               Search
             </a>
+            {user?.role === "admin" && (
+              <a href="/admin" style={styles.searchLink}>
+                <svg style={styles.searchIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+                Users
+              </a>
+            )}
+            <button onClick={logout} style={styles.signOutButton}>
+              <svg style={styles.searchIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
+              Sign out
+            </button>
             {loading && !selectedPeriod && <p style={styles.loading}>Loading...</p>}
             {error && <p style={styles.error}>{error}</p>}
 
@@ -911,6 +932,19 @@ const styles: { [key: string]: React.CSSProperties } = {
   searchIcon: {
     width: "16px",
     height: "16px",
+  },
+  signOutButton: {
+    display: "flex",
+    alignItems: "center",
+    gap: "8px",
+    padding: "15px 16px 0 16px",
+    fontSize: "14px",
+    fontFamily: '"Inter", sans-serif',
+    color: "#666",
+    background: "none",
+    border: "none",
+    cursor: "pointer",
+    textAlign: "left" as const,
   },
   yearHeading: {
     fontSize: "13px",

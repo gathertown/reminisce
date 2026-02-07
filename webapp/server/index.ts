@@ -229,20 +229,11 @@ app.post("/api/admin/users", requireAuth(), requireAdmin(), async (c) => {
     INSERT INTO auth_users (email, role) VALUES (?, ?) RETURNING *
   `).get(email, role) as AuthUser;
 
-  // Generate magic link for invite
-  const token = generateToken();
-  const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
-
-  db.prepare(`
-    INSERT INTO magic_links (email, token, expires_at)
-    VALUES (?, ?, ?)
-  `).run(email, token, expiresAt);
-
   db.close();
 
   // Send invite email
   try {
-    await sendInviteEmail(email, token, currentUser.email);
+    await sendInviteEmail(email, currentUser.email);
   } catch (err) {
     console.error("Failed to send invite email:", err);
     return c.json({ error: "User created but failed to send invite email" }, 500);
@@ -348,20 +339,11 @@ app.post("/api/admin/users/:id/resend-invite", requireAuth(), requireAdmin(), as
     return c.json({ error: "User not found" }, 404);
   }
 
-  // Generate new magic link
-  const token = generateToken();
-  const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
-
-  db.prepare(`
-    INSERT INTO magic_links (email, token, expires_at)
-    VALUES (?, ?, ?)
-  `).run(user.email, token, expiresAt);
-
   db.close();
 
   // Send invite email
   try {
-    await sendInviteEmail(user.email, token, currentUser.email);
+    await sendInviteEmail(user.email, currentUser.email);
   } catch (err) {
     console.error("Failed to send invite email:", err);
     return c.json({ error: "Failed to send invite email" }, 500);

@@ -120,12 +120,6 @@ export default function ImageGalleryModal({ images, isOpen, onClose, initialImag
     }
   }, [visibleCount, isOpen, checkAndLoadMore]);
 
-  const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
-    const el = e.currentTarget;
-    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 200) {
-      setVisibleCount((prev) => Math.min(prev + 24, images.length));
-    }
-  };
 
   if (!isOpen) return null;
 

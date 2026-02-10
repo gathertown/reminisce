@@ -133,40 +133,6 @@ function ImageStrip({ images, onImageClick }: { images: ImageRecord[]; onImageCl
   );
 }
 
-function Layout1({ period, overview, images, onImageClick, periodId, prefetchedTopMessages }: LayoutProps) {
-  const featuredImage = images[0];
-  const stripImages = images.slice(1, 5);
-
-  return (
-    <>
-      <div style={styles.twoColumnHeader}>
-        <div style={styles.fillPane}>
-          <h2 style={period.title ? styles.articleTitleSerif : styles.articleTitle}>
-            {period.title || period.label}
-          </h2>
-          {featuredImage && (
-            <FeaturedImage
-              img={featuredImage}
-              onClick={() => onImageClick(featuredImage.id)}
-              containerStyle={{ flex: 1 }}
-              style={{ height: "90%", width: "100%", aspectRatio: "unset", maxHeight: "70vh" }}
-            />
-          )}
-        </div>
-        <div style={styles.centeredPane}>
-          {overview && (
-            <div className="markdown-content">
-              <CitedMarkdown content={stripOverviewHeading(overview)} referencesFrom={period.summary || ""} />
-            </div>
-          )}
-        </div>
-      </div>
-      <TopMessages periodId={periodId} fullWidth prefetchedData={prefetchedTopMessages} />
-      <ImageStrip images={stripImages} onImageClick={onImageClick} />
-    </>
-  );
-}
-
 function formatPeriodDate(label: string): string {
   // label is like "2021-03" or "March 2021"
   const match = label.match(/^(\d{4})-(\d{2})$/);
@@ -299,10 +265,15 @@ export default function App() {
   const periodRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
   const loadIdRef = useRef(0); // Used to cancel stale loads
   const [isNarrowScreen, setIsNarrowScreen] = useState(window.innerWidth < 900);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Track window width for responsive layout
   useEffect(() => {
-    const handleResize = () => setIsNarrowScreen(window.innerWidth < 900);
+    const handleResize = () => {
+      const narrow = window.innerWidth < 900;
+      setIsNarrowScreen(narrow);
+      if (!narrow) setSidebarOpen(false);
+    };
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
   }, []);
@@ -544,55 +515,11 @@ export default function App() {
       const data = await fetchPeriods(periodType);
       setPeriods(data);
       setSelectedPeriod(null);
-      // Preload all periods with summaries in background (toggle on/off here)
-      // preloadAllPeriods(data);
     } catch (e) {
       setError("Failed to load periods");
     } finally {
       setLoading(false);
     }
-  }
-
-  function preloadAllPeriods(periodList: Period[]) {
-    const toPreload = periodList.filter((p) => p.has_summary && !periodCache.current.has(p.id));
-    // Fetch in batches to avoid overwhelming the server
-    const batchSize = 5;
-    let index = 0;
-    
-    function loadNextBatch() {
-      const batch = toPreload.slice(index, index + batchSize);
-      if (batch.length === 0) return;
-      
-      Promise.all(
-        batch.map((p) =>
-          Promise.all([
-            fetchPeriod(p.id),
-            fetchTopMessages(p.id, 5),
-          ])
-            .then(([periodData, topMessagesData]) => {
-              const fullData: PeriodWithImages = {
-                ...periodData,
-                prefetchedTopMessages: topMessagesData,
-              };
-              periodCache.current.set(p.id, fullData);
-            })
-            .catch(() => {})
-        )
-      ).then(() => {
-        index += batchSize;
-        // Small delay between batches
-        setTimeout(loadNextBatch, 100);
-      });
-    }
-    
-    loadNextBatch();
-  }
-
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  function handlePeriodTypeChange(type: PeriodType) {
-    setPeriodType(type);
-    setSelectedPeriod(null);
-    setUrlParams(type, null);
   }
 
   function goToJuly2020() {
@@ -605,7 +532,8 @@ export default function App() {
   async function selectPeriod(period: Period) {
     // Increment load ID to cancel any in-progress loads
     const thisLoadId = ++loadIdRef.current;
-    
+
+    if (isNarrowScreen) setSidebarOpen(false);
     setUrlParams(periodType, period.id);
     
     // Update thumb position immediately
@@ -665,7 +593,47 @@ export default function App() {
   return (
     <div style={styles.container}>
       <div style={styles.content}>
-        <aside ref={sidebarRef} style={styles.sidebar} className="sidebar-no-scrollbar">
+        {/* Mobile sidebar toggle button */}
+        {isNarrowScreen && (
+          <button
+            onClick={() => setSidebarOpen(!sidebarOpen)}
+            style={{
+              ...styles.sidebarToggle,
+              right: sidebarOpen ? "185px" : "0",
+            }}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              {sidebarOpen ? (
+                <polyline points="9 18 15 12 9 6" />
+              ) : (
+                <polyline points="15 18 9 12 15 6" />
+              )}
+            </svg>
+          </button>
+        )}
+        {/* Mobile backdrop */}
+        {isNarrowScreen && sidebarOpen && (
+          <div
+            style={styles.sidebarBackdrop}
+            onClick={() => setSidebarOpen(false)}
+          />
+        )}
+        <aside
+          ref={sidebarRef}
+          style={{
+            ...styles.sidebar,
+            ...(isNarrowScreen ? {
+              position: "fixed" as const,
+              top: 0,
+              right: sidebarOpen ? "0" : "-185px",
+              bottom: 0,
+              zIndex: 100,
+              transition: "right 0.25s ease-in-out",
+              boxShadow: sidebarOpen ? "-4px 0 12px rgba(0,0,0,0.1)" : "none",
+            } : {}),
+          }}
+          className="sidebar-no-scrollbar"
+        >
           {/* Timeline indicator track */}
           <div style={styles.timelineTrack}>
             <div
@@ -760,7 +728,10 @@ export default function App() {
           </div>
         </aside>
 
-        <main ref={mainRef} style={styles.main} className="main-scrollbar">
+        <main ref={mainRef} style={{
+          ...styles.main,
+          ...(isNarrowScreen ? { padding: "0 16px 48px 16px" } : {}),
+        }} className="main-scrollbar">
           <header style={styles.header}>
             <h1 style={styles.title} onClick={goToJuly2020}>{titleText}</h1>
           </header>
@@ -773,20 +744,6 @@ export default function App() {
 
               return (
                 <article style={{ ...styles.article, opacity: isTransitioning ? 0.4 : 1, transition: "opacity 0.2s ease-out" }}>
-                  {layout === 1 && (
-                    <Layout1
-                      key={selectedPeriod.id}
-                      period={selectedPeriod}
-                      overview={overview}
-                      images={images}
-                      onImageClick={(imageId) => {
-                        setGalleryImageId(imageId);
-                        setUrlParams(periodType, selectedPeriod.id, imageId);
-                      }}
-                      periodId={selectedPeriod.id}
-                      prefetchedTopMessages={selectedPeriod.prefetchedTopMessages}
-                    />
-                  )}
                   {layout === 2 && (
                     <Layout2
                       key={selectedPeriod.id}
@@ -1182,5 +1139,33 @@ const styles: { [key: string]: React.CSSProperties } = {
     objectFit: "cover" as const,
     marginBottom: "8px",
   },
-
+  sidebarToggle: {
+    position: "fixed" as const,
+    top: "50%",
+    transform: "translateY(-50%)",
+    zIndex: 101,
+    width: "32px",
+    height: "48px",
+    background: "#fff",
+    border: "1px solid #e0e0e0",
+    borderRight: "none",
+    borderRadius: "8px 0 0 8px",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    cursor: "pointer",
+    color: "#272DCE",
+    boxShadow: "-2px 0 8px rgba(0,0,0,0.08)",
+    padding: 0,
+    transition: "right 0.25s ease-in-out",
+  },
+  sidebarBackdrop: {
+    position: "fixed" as const,
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    background: "rgba(0,0,0,0.2)",
+    zIndex: 99,
+  },
 };

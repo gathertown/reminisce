@@ -92,6 +92,7 @@ interface LayoutProps {
   onImageClick: (imageId: number) => void;
   periodId: number;
   prefetchedTopMessages?: TopMessagesResponse;
+  narrowScreen?: boolean;
 }
 
 function FeaturedImage({ img, style, containerStyle, onClick }: { img: ImageRecord; style?: React.CSSProperties; containerStyle?: React.CSSProperties; onClick?: () => void }) {
@@ -143,7 +144,7 @@ function formatPeriodDate(label: string): string {
   return label;
 }
 
-function Layout2({ period, overview, images, onImageClick, periodId, prefetchedTopMessages }: LayoutProps) {
+function Layout2({ period, overview, images, onImageClick, periodId, prefetchedTopMessages, narrowScreen }: LayoutProps) {
   const featuredImage = images[0];
   const stripImages = images.slice(1, 5);
 
@@ -182,7 +183,7 @@ function Layout2({ period, overview, images, onImageClick, periodId, prefetchedT
         </div>
       </div>
       {overview && (
-        <div style={styles.singleColumn}>
+        <div style={{ ...styles.singleColumn, ...(narrowScreen ? { paddingLeft: "32px" } : {}) }}>
           <div className="markdown-content" style={styles.overview}>
             <CitedMarkdown content={stripOverviewHeading(overview)} referencesFrom={period.summary || ""} />
           </div>
@@ -194,7 +195,7 @@ function Layout2({ period, overview, images, onImageClick, periodId, prefetchedT
   );
 }
 
-function Layout3({ period, overview, images, onImageClick, periodId, prefetchedTopMessages }: LayoutProps) {
+function Layout3({ period, overview, images, onImageClick, periodId, prefetchedTopMessages, narrowScreen }: LayoutProps) {
   const heroImage = images[0];
   const stripImages = images.slice(1, 5);
 
@@ -209,7 +210,7 @@ function Layout3({ period, overview, images, onImageClick, periodId, prefetchedT
 
   return (
     <>
-      <div style={{ ...styles.singleColumn, textAlign: "center" as const, marginBottom: "32px" }}>
+      <div style={{ ...styles.singleColumn, ...(narrowScreen ? { paddingLeft: "32px" } : {}), textAlign: "center" as const, marginBottom: "32px" }}>
         <h2 style={{ ...(period.title ? styles.articleTitleSerif : styles.articleTitle), fontSize: "48px", lineHeight: "56px", textAlign: "center" as const }}>
           {period.title || period.label}
         </h2>
@@ -219,7 +220,7 @@ function Layout3({ period, overview, images, onImageClick, periodId, prefetchedT
         </p>
       </div>
       {heroImage && (
-        <div onClick={() => onImageClick(heroImage.id)} style={{ cursor: "pointer", paddingLeft: "75px" }}>
+        <div onClick={() => onImageClick(heroImage.id)} style={{ cursor: "pointer", paddingLeft: narrowScreen ? "0" : "75px" }}>
           <img
             src={getImageProxyUrl(heroImage.slack_url)}
             alt={heroImage.caption || heroImage.filename || "Image"}
@@ -232,7 +233,7 @@ function Layout3({ period, overview, images, onImageClick, periodId, prefetchedT
           {heroImage.caption && <p style={{ ...styles.imageCaption, textAlign: "center" as const, marginBottom: "32px" }}>{heroImage.caption}</p>}
         </div>
       )}
-      <div style={styles.singleColumn}>
+      <div style={{ ...styles.singleColumn, ...(narrowScreen ? { paddingLeft: "32px" } : {}) }}>
         {overview && (
           <div className="markdown-content" style={styles.overview}>
             <CitedMarkdown content={stripOverviewHeading(overview)} referencesFrom={period.summary || ""} />
@@ -730,7 +731,7 @@ export default function App() {
 
         <main ref={mainRef} style={{
           ...styles.main,
-          ...(isNarrowScreen ? { padding: "0 16px 48px 16px" } : {}),
+          ...(isNarrowScreen ? { padding: "0 0 48px 0" } : {}),
         }} className="main-scrollbar">
           <header style={styles.header}>
             <h1 style={styles.title} onClick={goToJuly2020}>{titleText}</h1>
@@ -756,6 +757,7 @@ export default function App() {
                       }}
                       periodId={selectedPeriod.id}
                       prefetchedTopMessages={selectedPeriod.prefetchedTopMessages}
+                      narrowScreen={isNarrowScreen}
                     />
                   )}
                   {layout === 3 && (
@@ -770,6 +772,7 @@ export default function App() {
                       }}
                       periodId={selectedPeriod.id}
                       prefetchedTopMessages={selectedPeriod.prefetchedTopMessages}
+                      narrowScreen={isNarrowScreen}
                     />
                   )}
 
@@ -789,7 +792,7 @@ export default function App() {
                   />
 
                   {rest && (
-                    <div className="markdown-content" style={styles.singleColumn}>
+                    <div className="markdown-content" style={{ ...styles.singleColumn, ...(isNarrowScreen ? { paddingLeft: "32px" } : {}) }}>
                       <CitedMarkdown content={rest} referencesFrom={selectedPeriod.summary || ""} />
                     </div>
                   )}

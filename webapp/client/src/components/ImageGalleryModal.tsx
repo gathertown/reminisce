@@ -65,6 +65,29 @@ export default function ImageGalleryModal({ images, isOpen, onClose, initialImag
     }
   }, [selectedIndex, images, preloadImage, onImageChange]);
 
+  // Touch swipe navigation
+  const touchStartX = useRef<number | null>(null);
+  const touchStartY = useRef<number | null>(null);
+
+  const handleTouchStart = useCallback((e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0].clientX;
+    touchStartY.current = e.touches[0].clientY;
+  }, []);
+
+  const handleTouchEnd = useCallback((e: React.TouchEvent) => {
+    if (touchStartX.current === null || touchStartY.current === null) return;
+    const dx = e.changedTouches[0].clientX - touchStartX.current;
+    const dy = e.changedTouches[0].clientY - touchStartY.current;
+    touchStartX.current = null;
+    touchStartY.current = null;
+
+    // Only count as horizontal swipe if horizontal distance > 50px and > vertical distance
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+      if (dx < 0) goToNext();
+      else goToPrevious();
+    }
+  }, [goToNext, goToPrevious]);
+
   // Keyboard navigation
   useEffect(() => {
     if (selectedIndex === null) return;
@@ -126,13 +149,18 @@ export default function ImageGalleryModal({ images, isOpen, onClose, initialImag
   // If we have a selected image, go directly to lightbox (skip thumbnail grid)
   if (selectedImage) {
     return (
-      <div style={styles.lightbox} onClick={() => {
-        if (messageExpanded) {
-          setMessageExpanded(false);
-        } else {
-          onClose();
-        }
-      }}>
+      <div
+        style={styles.lightbox}
+        onClick={() => {
+          if (messageExpanded) {
+            setMessageExpanded(false);
+          } else {
+            onClose();
+          }
+        }}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+      >
         {selectedIndex !== null && selectedIndex > 0 && (
           <button
             style={styles.chevronLeft}

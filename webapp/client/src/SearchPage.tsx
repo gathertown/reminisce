@@ -214,7 +214,7 @@ export default function SearchPage() {
                   type="date"
                   value={fromDate}
                   onChange={(e) => setFromDate(e.target.value)}
-                  style={{ ...styles.dateInput, ...(isNarrowScreen ? { padding: "4px 4px", fontSize: "12px", width: "110px" } : {}) }}
+                  style={{ ...styles.dateInput, ...(isNarrowScreen ? { padding: "4px 4px", fontSize: "12px", width: "100px" } : {}) }}
                 />
               </label>
               <label style={{ ...styles.dateLabel, ...(isNarrowScreen ? { fontSize: "12px" } : {}) }}>
@@ -223,7 +223,7 @@ export default function SearchPage() {
                   type="date"
                   value={toDate}
                   onChange={(e) => setToDate(e.target.value)}
-                  style={{ ...styles.dateInput, ...(isNarrowScreen ? { padding: "4px 4px", fontSize: "12px", width: "110px" } : {}) }}
+                  style={{ ...styles.dateInput, ...(isNarrowScreen ? { padding: "4px 4px", fontSize: "12px", width: "100px" } : {}) }}
                 />
               </label>
               {(fromDate || toDate) && (

@@ -25,8 +25,6 @@ export default function SearchPage() {
   const [isNarrowScreen, setIsNarrowScreen] = useState(window.innerWidth < 900);
   const mainRef = useRef<HTMLElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout>>();
-  const sortByRef = useRef(sortBy);
-
   useEffect(() => {
     const handleResize = () => setIsNarrowScreen(window.innerWidth < 900);
     window.addEventListener("resize", handleResize);
@@ -54,31 +52,11 @@ export default function SearchPage() {
     return () => document.removeEventListener("click", handleClick, true);
   }, [expandedMessageId]);
 
-  // Keep sortByRef in sync
-  useEffect(() => {
-    sortByRef.current = sortBy;
-  }, [sortBy]);
-
-  // Debounced search on query or filter change
-  useEffect(() => {
-    if (debounceRef.current) {
-      clearTimeout(debounceRef.current);
-    }
-    debounceRef.current = setTimeout(() => {
-      handleSearch(query, sortByRef.current, fromDate, toDate);
-    }, 300);
-    return () => {
-      if (debounceRef.current) {
-        clearTimeout(debounceRef.current);
-      }
-    };
-  }, [query, fromDate, toDate]);
-
   const handleSearch = useCallback(async (
     searchQuery: string,
-    sort: SortBy = sortBy,
-    from: string = fromDate,
-    to: string = toDate
+    sort: SortBy,
+    from: string,
+    to: string
   ) => {
     setLoading(true);
     setSearchedQuery(searchQuery || (from || to ? `${from || ""}${from && to ? " to " : ""}${to || ""}` : "all"));
@@ -99,7 +77,22 @@ export default function SearchPage() {
     } finally {
       setLoading(false);
     }
-  }, [sortBy, fromDate, toDate]);
+  }, []);
+
+  // Debounced search on query or filter change
+  useEffect(() => {
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+    }
+    debounceRef.current = setTimeout(() => {
+      handleSearch(query, sortBy, fromDate, toDate);
+    }, 300);
+    return () => {
+      if (debounceRef.current) {
+        clearTimeout(debounceRef.current);
+      }
+    };
+  }, [query, fromDate, toDate, sortBy, handleSearch]);
 
   const loadMore = useCallback(async () => {
     if (loadingMore || messages.length >= total) return;
@@ -161,7 +154,7 @@ export default function SearchPage() {
     if (debounceRef.current) {
       clearTimeout(debounceRef.current);
     }
-    handleSearch(query);
+    handleSearch(query, sortBy, fromDate, toDate);
   };
 
   const handleNavigate = useCallback((msg: TopMessage) => {

@@ -92,7 +92,7 @@ export default function TopMessages({ periodId, fullWidth = false, prefetchedDat
   }
 
   return (
-    <div ref={containerRef} style={{ ...styles.container, ...(fullWidth ? styles.containerFullWidth : {}) }}>
+    <div ref={containerRef} style={{ ...styles.container, ...(fullWidth ? styles.containerFullWidth : {}), ...(!isWideScreen ? { marginLeft: "8px", marginRight: "8px" } : {}) }}>
       <div style={styles.header}>
         <h3 style={styles.title}>Top Messages</h3>
         <div style={styles.sortToggle}>

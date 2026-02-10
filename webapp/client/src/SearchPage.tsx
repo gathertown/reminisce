@@ -22,9 +22,16 @@ export default function SearchPage() {
   const [expandedMessageId, setExpandedMessageId] = useState<number | null>(null);
   const [lightboxFiles, setLightboxFiles] = useState<FileRecord[] | null>(null);
   const [lightboxIndex, setLightboxIndex] = useState(0);
+  const [isNarrowScreen, setIsNarrowScreen] = useState(window.innerWidth < 900);
   const mainRef = useRef<HTMLElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout>>();
   const sortByRef = useRef(sortBy);
+
+  useEffect(() => {
+    const handleResize = () => setIsNarrowScreen(window.innerWidth < 900);
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
 
   // Load emoji on mount
   useEffect(() => {
@@ -187,13 +194,16 @@ export default function SearchPage() {
   return (
     <div style={styles.container}>
       <div style={styles.content}>
-        <main ref={mainRef} style={styles.main} className="main-scrollbar">
+        <main ref={mainRef} style={{
+          ...styles.main,
+          ...(isNarrowScreen ? { padding: 0 } : {}),
+        }} className="main-scrollbar">
           <header style={styles.header}>
             <a href="/" style={styles.titleLink}>
               <h1 style={styles.title}>{titleText}</h1>
             </a>
           </header>
-          <div style={styles.searchContainer}>
+          <div style={{ ...styles.searchContainer, ...(isNarrowScreen ? { paddingLeft: "32px", paddingRight: "32px" } : {}) }}>
             <form onSubmit={handleSubmit} style={styles.searchForm}>
               <input
                 type="text"
@@ -204,23 +214,23 @@ export default function SearchPage() {
                 autoFocus
               />
             </form>
-            <div style={styles.dateFilters}>
-              <label style={styles.dateLabel}>
+            <div style={{ ...styles.dateFilters, ...(isNarrowScreen ? { gap: "8px", marginBottom: "8px" } : {}) }}>
+              <label style={{ ...styles.dateLabel, ...(isNarrowScreen ? { fontSize: "12px" } : {}) }}>
                 From
                 <input
                   type="date"
                   value={fromDate}
                   onChange={(e) => setFromDate(e.target.value)}
-                  style={styles.dateInput}
+                  style={{ ...styles.dateInput, ...(isNarrowScreen ? { padding: "4px 4px", fontSize: "12px", width: "110px" } : {}) }}
                 />
               </label>
-              <label style={styles.dateLabel}>
+              <label style={{ ...styles.dateLabel, ...(isNarrowScreen ? { fontSize: "12px" } : {}) }}>
                 To
                 <input
                   type="date"
                   value={toDate}
                   onChange={(e) => setToDate(e.target.value)}
-                  style={styles.dateInput}
+                  style={{ ...styles.dateInput, ...(isNarrowScreen ? { padding: "4px 4px", fontSize: "12px", width: "110px" } : {}) }}
                 />
               </label>
               {(fromDate || toDate) && (
@@ -238,7 +248,7 @@ export default function SearchPage() {
 
             {!loading && messages.length > 0 && (
               <div style={styles.results}>
-                <div style={styles.resultsHeader}>
+                <div style={{ ...styles.resultsHeader, ...(isNarrowScreen ? { flexDirection: "column-reverse" as const, alignItems: "flex-start", gap: "16px" } : {}) }}>
                   <p style={styles.resultCount}>
                     {total > 100000 ? "More than 100,000" : total.toLocaleString()} result{total !== 1 ? "s" : ""} found
                   </p>
@@ -454,7 +464,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   sortLabel: {
     fontSize: "12px",
-    color: "#888",
+    color: "#666",
   },
   sortButton: {
     padding: "4px 10px",

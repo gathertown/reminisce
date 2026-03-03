@@ -25,5 +25,9 @@ dist/
 # Logs
 *.log
 
+# Local tool config
+.claude/
+summarizer/.claude/
+
 # Secrets (don't commit actual secrets)
 deploy/kubernetes/kustomize/reminisce/base/secret.yaml

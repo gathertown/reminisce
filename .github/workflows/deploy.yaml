@@ -7,7 +7,7 @@ on:
 
 jobs:
   build-and-deploy:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
 
     steps:
       - name: Checkout
@@ -27,6 +27,7 @@ jobs:
         with:
           context: .
           push: true
+          platforms: linux/arm64
           tags: gathertown/reminisce:latest,gathertown/reminisce:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
